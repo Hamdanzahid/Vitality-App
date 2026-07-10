@@ -1,117 +1,81 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { footprintFor, packTiles } from '@/lib/tiles/packLayout'
-import { CORE_TILES, VEE_TILE, DEFAULT_HOME_ORDER, coreDefaultSize, type CoreTile } from '@/lib/tiles/coreTiles'
+import { CORE_TILES, DEFAULT_HOME_ORDER, coreDefaultSize, type CoreTile } from '@/lib/tiles/coreTiles'
 import type { TileSize } from '@/lib/tiles/tileSkin'
 import { initVeeTiles } from '@/components/veeTilesAnim'
 import { useTileHost } from '@/lib/tiles/useTileHost'
 import { withBridge } from '@/lib/tiles/tileBridge'
 import type { DashboardChrome } from '@/lib/tiles/dashboardChrome'
+import { loadDashboardTileStats, type DashboardTileStats } from '@/lib/vitality/dashboardStats'
 
 /**
- * The base dashboard grid. Every tile is an inert SLOT: the beautiful poster is
- * fixed, and clicking a tile either opens the sealed HTML you dropped into
- * public/tiles/<slot>.html (Patreon command or your own `/tile`), or — if the slot
- * is empty — opens the "how to build this" ConnectorOverlay.
+ * The wellness dashboard grid. Every tile is an inert SLOT: the beautiful poster
+ * is fixed, and clicking a tile either opens the sealed HTML that lives at
+ * public/tiles/<slot>.html, or — if the slot is empty — opens the
+ * "how to build this" ConnectorOverlay.
  *
  * No auth, no drag/customize, no server. Layout is a pure function of
  * (order, sizes, cols) via the shared packer; the living orbs are animated by
  * initVeeTiles, exactly as in the full app.
  */
 
-// The fixed slot roster (the seeded order + sizes), minus the Library tile.
-const SLOT_ORDER = DEFAULT_HOME_ORDER.filter((id) => id !== 'library') as string[]
+// The fixed slot roster (the seeded order + sizes).
+const SLOT_ORDER = DEFAULT_HOME_ORDER as string[]
 
 type FilledMap = Record<string, string> // slotId -> sealed HTML
 
-/* ── the Vee centre art (wire feeds + ring pulse), animated by veeTilesAnim ── */
-function VeeArt() {
-  return (
-    <>
-      <div className="disc" />
-      <svg className="art" viewBox="0 0 434 250">
-        <path className="wire" style={{ stroke: 'rgba(167,243,208,.2)' }} d="M216 66 V2" />
-        <path className="wire" style={{ stroke: 'rgba(185,163,255,.2)' }} d="M262 96 H300 V40 H760" />
-        <path className="wire" style={{ stroke: 'rgba(232,200,120,.2)' }} d="M262 140 H320 V192 H760" />
-        <path className="wire" style={{ stroke: 'rgba(167,243,208,.2)' }} d="M190 158 V248" />
-        <path className="wire" style={{ stroke: 'rgba(185,163,255,.2)' }} d="M170 140 H114 V192 H-326" />
-        <path className="wire" style={{ stroke: 'rgba(232,200,120,.2)' }} d="M170 96 H134 V56 H-326" />
-        <g className="feedgrp">
-          <path className="feed" pathLength="100" d="M216 2 V66" />
-          <path className="feed" pathLength="100" d="M760 40 H300 V96 H262" />
-          <path className="feed" pathLength="100" d="M760 192 H320 V140 H262" />
-          <path className="feed" pathLength="100" d="M190 248 V158" />
-          <path className="feed" pathLength="100" d="M-326 192 H114 V140 H170" />
-          <path className="feed" pathLength="100" d="M-326 56 H134 V96 H170" />
-        </g>
-        <rect className="chip" x="170" y="66" width="92" height="92" rx="24" />
-        <g className="ringgrp">
-          <rect className="ring-soft" x="170" y="66" width="92" height="92" rx="24" />
-          <rect className="ring-line" x="170" y="66" width="92" height="92" rx="24" />
-        </g>
-        <g className="vgrp">
-          <path className="v-base" d="M201 96 L216 129 L231 96" />
-          <path className="vm" d="M201 96 L216 129 L231 96" />
-        </g>
-      </svg>
-      <div className="scrim" />
-    </>
-  )
-}
-
-/* ── one tile face (core poster or Vee), inert: the hit layer opens a slot ── */
+/* ── one tile face, inert: the hit layer opens a slot ── */
 function TileFace({
   id,
-  isVee,
   core,
   pos,
+  stats,
   onOpen,
 }: {
   id: string
-  isVee: boolean
-  core: CoreTile | null
+  core: CoreTile
   pos: { x: number; y: number; w: number; h: number } | undefined
+  stats: DashboardTileStats | null
   onOpen: () => void
 }) {
-  const label = isVee ? VEE_TILE.label : core!.label
-  const index = isVee ? VEE_TILE.index : core!.index
-  const variant = (core?.variant || (isVee ? 'vee' : undefined)) as string | undefined
-  const orb = !isVee && core ? core.orb : undefined
   const style: CSSProperties = {
     ['--x' as string]: pos?.x ?? 0,
     ['--y' as string]: pos?.y ?? 0,
     ['--w' as string]: pos?.w ?? 1,
     ['--h' as string]: pos?.h ?? 1,
   }
+  const stat = stats && core.stat ? core.stat(stats) : null
   return (
     <div
-      data-size={isVee ? coreDefaultSize('vee') : coreDefaultSize(id as Parameters<typeof coreDefaultSize>[0])}
-      data-orb={orb?.mode}
-      data-roam={orb?.roam}
-      data-pt={orb?.pt}
-      className={`tile${variant ? ' ' + variant : ''} editable`}
+      data-size={coreDefaultSize(id as Parameters<typeof coreDefaultSize>[0])}
+      data-orb={core.orb?.mode}
+      data-roam={core.orb?.roam}
+      data-pt={core.orb?.pt}
+      className={`tile${core.variant ? ' ' + core.variant : ''} editable`}
       style={style}
     >
       <div className="aurora" />
 
-      {isVee ? <VeeArt /> : core!.art}
+      {core.art}
 
-      <span className="index">{index}</span>
-      {!isVee && core && <span className="glyph">{core.glyph}</span>}
-      {isVee && <span className="kicker">{VEE_TILE.kicker}</span>}
+      <span className="index">{core.index}</span>
+      <span className="glyph">{core.glyph}</span>
 
-      {isVee ? (
-        <span className="label">{label}</span>
-      ) : (
-        <div className="cap">
-          <span className="label">{label}</span>
-        </div>
-      )}
+      <div className="cap">
+        <span className="label">{core.label}</span>
+        {stat && (
+          <span className="stat">
+            {stat.value}
+            <i>{stat.unit}</i>
+          </span>
+        )}
+      </div>
       <span className="arrow">→</span>
 
       {/* Inert: clicking opens the slot (filled tile or connector), never navigates. */}
-      <button type="button" className="hit" aria-label={`Open ${label}`} onClick={onOpen} />
+      <button type="button" className="hit" aria-label={`Open ${core.label}`} onClick={onOpen} />
     </div>
   )
 }
@@ -155,7 +119,10 @@ function OpenTileOverlay({
             }}
             className="openFrame"
             srcDoc={withBridge(slot.html)}
-            sandbox="allow-scripts"
+            /* allow-modals: the tiles' goal editors use window.prompt, which a
+               sandboxed frame silently swallows without it. Still no
+               allow-same-origin, so the tile stays sealed. */
+            sandbox="allow-scripts allow-modals"
             title={slot.name}
           />
         </div>
@@ -266,8 +233,22 @@ export default function DashboardGrid({ userId }: DashboardGridProps) {
   const [filled, setFilled] = useState<FilledMap>({})
   const [openId, setOpenId] = useState<string | null>(null) // filled slot opened live
   const [connectId, setConnectId] = useState<string | null>(null) // empty slot connector
+  const [stats, setStats] = useState<DashboardTileStats | null>(null)
 
-  const { register, unregister } = useTileHost(userId, undefined, () => {})
+  // Live per-tile metrics, re-read whenever any open tile saves so the home
+  // numbers track what was just logged.
+  const refreshStats = useCallback(() => {
+    loadDashboardTileStats(userId).then(setStats)
+  }, [userId])
+  useEffect(() => refreshStats(), [refreshStats])
+
+  const { register, unregister } = useTileHost(
+    userId,
+    (info) => {
+      if (info.type === 'save') refreshStats()
+    },
+    () => {},
+  )
 
   useEffect(() => setMounted(true), [])
 
@@ -309,7 +290,7 @@ export default function DashboardGrid({ userId }: DashboardGridProps) {
   // Layout: pure function of (order, sizes, cols).
   const { positions, rows } = useMemo(() => {
     const feet = SLOT_ORDER.map((id) => {
-      const size = (id === 'vee' ? coreDefaultSize('vee') : coreDefaultSize(id as Parameters<typeof coreDefaultSize>[0])) as TileSize
+      const size = coreDefaultSize(id as Parameters<typeof coreDefaultSize>[0]) as TileSize
       return footprintFor(id, size, cols)
     })
     return packTiles(feet, cols)
@@ -341,24 +322,21 @@ export default function DashboardGrid({ userId }: DashboardGridProps) {
     else setConnectId(id)
   }
 
-  const labelFor = (id: string) => (id === 'vee' ? VEE_TILE.label : CORE_TILES[id as keyof typeof CORE_TILES].label)
+  const labelFor = (id: string) => CORE_TILES[id as keyof typeof CORE_TILES].label
 
   return (
     <div className="veeTiles" ref={ref}>
       <div className="grid" style={{ ['--rows' as string]: rows }}>
-        {SLOT_ORDER.map((id) => {
-          const isVee = id === 'vee'
-          return (
-            <TileFace
-              key={id}
-              id={id}
-              isVee={isVee}
-              core={isVee ? null : CORE_TILES[id as keyof typeof CORE_TILES]}
-              pos={positions.get(id)}
-              onOpen={() => openSlot(id)}
-            />
-          )
-        })}
+        {SLOT_ORDER.map((id) => (
+          <TileFace
+            key={id}
+            id={id}
+            core={CORE_TILES[id as keyof typeof CORE_TILES]}
+            pos={positions.get(id)}
+            stats={stats}
+            onOpen={() => openSlot(id)}
+          />
+        ))}
       </div>
 
       {openId && filled[openId] && (

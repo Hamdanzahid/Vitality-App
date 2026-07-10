@@ -23,6 +23,9 @@ import { tileStore } from './tileStore'
  * The map is reset whenever userId changes, so a stale window mapping from a
  * previous user can never route one user's data into another's namespace.
  */
+/** The core slots any sealed tile may peek (read-only) for aggregation. */
+const PEEKABLE_SLOTS = ['weight', 'calories', 'activity', 'hydration'] as const
+
 export function useTileHost(
   userId: string,
   onActivity?: (info: { tileId: string; type: 'save' | 'load' | 'report'; count: number }) => void,
@@ -72,6 +75,8 @@ export function useTileHost(
           src.postMessage({ source: 'vitality-host', type: 'save:error', id: msg.id, reason: 'unregistered_sender' }, '*')
         } else if (msg.id && msg.type === 'load') {
           src.postMessage({ source: 'vitality-host', type: 'load:result', id: msg.id, data: [] }, '*')
+        } else if (msg.id && msg.type === 'peek') {
+          src.postMessage({ source: 'vitality-host', type: 'peek:result', id: msg.id, data: [] }, '*')
         }
         return
       }
@@ -100,6 +105,42 @@ export function useTileHost(
         src.postMessage({ source: 'vitality-host', type: 'load:result', id: msg.id, data }, '*')
         const count = Array.isArray(data) ? data.length : 0
         activity.current?.({ tileId, type: 'load', count })
+        return
+      }
+
+      if (msg.type === 'peek') {
+        // Read-only cross-slot read for aggregating tiles (the Overview). Only
+        // whitelisted core slots answer with data; anything else gets [] so a
+        // tile can never write to — or probe — arbitrary namespaces.
+        const slot = (PEEKABLE_SLOTS as readonly string[]).includes(msg.slot) ? (msg.slot as string) : null
+        const data = slot ? await tileStore.loadData(userId, slot) : []
+        src.postMessage({ source: 'vitality-host', type: 'peek:result', id: msg.id, data }, '*')
+        activity.current?.({ tileId, type: 'load', count: Array.isArray(data) ? data.length : 0 })
+        return
+      }
+
+      if (msg.type === 'estimate') {
+        // The tile asked for an AI calorie estimate. The sealed frame has no
+        // network, so the HOST does the fetch and posts the structured result
+        // back. Errors surface to the tile as estimate:error so its await rejects.
+        try {
+          const res = await fetch('/api/estimate-calories', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: msg.image, mediaType: msg.mediaType }),
+          })
+          const body = await res.json()
+          if (!res.ok) {
+            src.postMessage(
+              { source: 'vitality-host', type: 'estimate:error', id: msg.id, reason: body?.error || 'estimate_failed' },
+              '*',
+            )
+            return
+          }
+          src.postMessage({ source: 'vitality-host', type: 'estimate:result', id: msg.id, data: body }, '*')
+        } catch {
+          src.postMessage({ source: 'vitality-host', type: 'estimate:error', id: msg.id, reason: 'network_error' }, '*')
+        }
         return
       }
 

@@ -12,15 +12,13 @@ shows the "how to build this" panel instead.
 
 ## The slots
 
-| Slot id  | Tile     | File                       |
-|----------|----------|----------------------------|
-| `train`  | Train    | `public/tiles/train.html`  |
-| `fuel`   | Fuel     | `public/tiles/fuel.html`   |
-| `vitals` | Vitals   | `public/tiles/vitals.html` |
-| `vee`    | Vee      | `public/tiles/vee.html`    |
-| `brand`  | Brand    | `public/tiles/brand.html`  |
-| `peak`   | Peak     | `public/tiles/peak.html`   |
-| `finance`| Finance  | `public/tiles/finance.html`|
+| Slot id    | Tile     | File                         |
+|------------|----------|------------------------------|
+| `overview` | Overview | `public/tiles/overview.html` |
+| `weight`   | Weight   | `public/tiles/weight.html`   |
+| `calories` | Calories | `public/tiles/calories.html` |
+| `activity` | Activity | `public/tiles/activity.html` |
+| `hydration`| Hydration| `public/tiles/hydration.html`|
 
 ## The tile format
 
@@ -43,6 +41,15 @@ const data = await window.Vitality.load()  // read it back, returns [] when empt
 By default this saves in the browser. If the dashboard owner has added a Supabase
 project (see the main README), the same calls sync across devices with no change to
 your tile.
+
+An aggregating tile (like Overview) can also READ another core slot's saved data:
+
+```js
+const weightData = await window.Vitality.peek('weight') // read-only, [] when empty
+```
+
+Only the core slots (`weight`, `calories`, `activity`) answer; any other slot name
+resolves to `[]`, and there is no cross-slot write.
 
 ## Two ways to fill a slot
 

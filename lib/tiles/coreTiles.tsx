@@ -3,16 +3,11 @@ import type { TileSize } from './tileSkin'
 import type { DashboardTileStats } from '@/lib/vitality/dashboardStats'
 
 /**
- * The core tiles are Vitality's pre-installed apps (Train, Fuel, Vitals, Peak,
- * Brand, Finance). On the fused dashboard they live in the SAME grid as
- * a user's own built tiles, so they can be dragged, resized, removed, and
- * re-added from the library just like any tile. This registry is the static
- * source of truth for each one: its route, index, label, glyph, the bespoke
- * animated orb art, the animation data-attributes, and a default size.
- *
- * Vee is intentionally NOT in this list. Vee is the locked centrepiece, rendered
- * by its own component (it carries the live score, the wire feeds, the ring
- * pulse). It can never be dragged or removed. See VEE_TILE below + DashboardGrid.
+ * The wellness dashboard's two apps: Weight (daily weigh-ins, the journey from
+ * start to goal) and Calories (today's intake, with photo-based AI estimation).
+ * This registry is the static source of truth for each one: its index, label,
+ * glyph, the bespoke animated orb art, the animation data-attributes, and a
+ * default size.
  *
  * The art SVGs use the default preserveAspectRatio (meet), so they scale without
  * distortion as a tile is resized; the orb animation in veeTilesAnim.ts reads
@@ -20,15 +15,9 @@ import type { DashboardTileStats } from '@/lib/vitality/dashboardStats'
  * path at any tile size.
  */
 
-export type CoreTileId =
-  | 'train'
-  | 'fuel'
-  | 'vitals'
-  | 'peak'
-  | 'brand'
-  | 'finance'
+export type CoreTileId = 'overview' | 'weight' | 'calories' | 'activity' | 'hydration'
 
-/** A single live metric to surface on a tile (Train day, Fuel kcal). */
+/** A single live metric to surface on a tile (current kg, kcal today). */
 export interface CoreStat {
   value: string
   unit: string
@@ -42,7 +31,7 @@ export interface CoreTile {
   /** Bottom-left tile title. */
   label: string
   /** Extra tile classes: 'live' = graph tile (metric on the title baseline),
-   *  'fin' = finance gold accent. */
+   *  'fin' = gold accent. */
   variant?: string
   /** Animation hooks consumed by veeTilesAnim.ts. */
   orb?: { mode?: string; roam?: string; pt?: string }
@@ -50,230 +39,181 @@ export interface CoreTile {
   glyph: ReactNode
   /** The animated orb art layer (the .art SVG contents). */
   art: ReactNode
-  /** Default size on a fresh dashboard (matches the approved customize mockup). */
+  /** Default size on a fresh dashboard. */
   defaultSize: TileSize
   /** Resolve this tile's one glanceable live stat, or null to show none. */
   stat?: (stats: DashboardTileStats) => CoreStat | null
 }
 
 export const CORE_TILES: Record<CoreTileId, CoreTile> = {
-  train: {
-    id: 'train',
-    href: '/app/fitness/log',
+  overview: {
+    id: 'overview',
+    href: '/app/starter',
     index: '01',
-    label: 'Train',
+    label: 'Overview',
     variant: 'live',
     orb: { mode: 'wander' },
-    defaultSize: 'hero',
+    defaultSize: 'band',
+    // Ring with three nodes: the three streams (weight, fuel, activity) as one.
     glyph: (
-      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="-10" y="-3" width="2.8" height="6" rx="0.6" strokeWidth="1.3" />
-        <rect x="7.2" y="-3" width="2.8" height="6" rx="0.6" strokeWidth="1.3" />
-        <line x1="-7.2" y1="0" x2="7.2" y2="0" strokeWidth="1.3" />
+      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <circle r="8.5" />
+        <circle cx="0" cy="-8.5" r="1.7" fill="currentColor" stroke="none" />
+        <circle cx="-7.4" cy="4.25" r="1.7" fill="currentColor" stroke="none" />
+        <circle cx="7.4" cy="4.25" r="1.7" fill="currentColor" stroke="none" />
       </svg>
     ),
+    // A constellation: the three streams as haloed stars strung on one line,
+    // angular like a star map. Held in the top third of the band so it clears
+    // the bottom-left label (which starts at viewBox-y 68). The orb rides the
+    // line and its star halos.
     art: (
       <svg className="art" viewBox="0 0 658 118">
-        <path className="mot" d="M44 66 L180 54 L300 60 L440 37 L530 45 L616 27" />
+        <path className="mot" d="M30 44 L150 26 L300 42 L450 22 L620 34" />
+        <circle className="motd" cx="150" cy="26" r="7" />
+        <circle className="motd" cx="300" cy="42" r="7" />
+        <circle className="motd" cx="450" cy="22" r="7" />
+        <g className="orb"><circle className="glow" r="9" /><circle className="node" r="3.4" /></g>
+      </svg>
+    ),
+    stat: (s) =>
+      s.goalPct != null ? { value: String(s.goalPct), unit: '% to goal' } : null,
+  },
+  weight: {
+    id: 'weight',
+    href: '/app/starter',
+    index: '02',
+    label: 'Weight',
+    variant: 'live',
+    orb: { mode: 'wander' },
+    defaultSize: 'big',
+    // Scale glyph: a balance beam reading.
+    glyph: (
+      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="-9" y="-8" width="18" height="16" rx="3.5" />
+        <path d="M-4.5 -3.5 A5.5 5.5 0 0 1 4.5 -3.5" />
+        <line x1="0" y1="-8" x2="1.8" y2="-4.6" />
+      </svg>
+    ),
+    // A gently DESCENDING trend line — on this dashboard, down is the win.
+    art: (
+      <svg className="art" viewBox="0 0 434 250">
+        <path className="mot" d="M40 78 L120 92 L188 86 L262 118 L330 132 L398 160" />
+        <path className="motd" d="M40 170 L398 170" />
         <g className="orb"><circle className="glow" r="10" /><circle className="node" r="3.4" /></g>
       </svg>
     ),
-    stat: (s) => (s.trainDay ? { value: s.trainDay, unit: 'day' } : null),
+    stat: (s) =>
+      s.weightNowKg != null ? { value: s.weightNowKg.toFixed(1), unit: 'kg' } : null,
   },
-  fuel: {
-    id: 'fuel',
+  calories: {
+    id: 'calories',
     href: '/app/starter',
-    index: '02',
-    label: 'Fuel',
-    orb: { mode: 'wander' },
-    defaultSize: 'tall',
+    index: '03',
+    label: 'Calories',
+    orb: { mode: 'still', roam: 'ring', pt: '217,124' },
+    defaultSize: 'big',
+    // Flame glyph, kept from the old Fuel voice.
     glyph: (
       <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
         <path d="M0 -10 C0 -10 -7 -2 -7 3 a7 7 0 0 0 14 0 C7 -2 0 -10 0 -10 Z" />
       </svg>
     ),
+    // An orbital system: the budget as the ring the orb patrols, crossed by
+    // two tilted ellipse orbits — energy in motion around a quiet centre.
     art: (
-      <svg className="art" viewBox="0 0 210 250">
-        <path className="mot" d="M46 110 Q82 94 106 110 T168 110" />
-        <path className="motd" d="M46 132 Q82 116 106 132 T168 132" />
-        <g className="orb"><circle className="glow" r="10" /><circle className="node" r="3.4" /></g>
+      <svg className="art" viewBox="0 0 434 250">
+        <circle className="mot" cx="217" cy="124" r="58" />
+        <ellipse className="motd" cx="217" cy="124" rx="98" ry="32" transform="rotate(-22 217 124)" />
+        <ellipse className="motd" cx="217" cy="124" rx="98" ry="32" transform="rotate(22 217 124)" />
+        <circle className="motd" cx="217" cy="124" r="16" />
+        <g className="orb"><circle className="glow" r="11" /><circle className="node" r="3.4" /></g>
       </svg>
     ),
     stat: (s) =>
-      s.fuelKcalToday != null
-        ? { value: s.fuelKcalToday.toLocaleString('en-US'), unit: 'kcal' }
+      s.kcalToday != null
+        ? { value: s.kcalToday.toLocaleString('en-US'), unit: 'kcal' }
         : null,
   },
-  vitals: {
-    id: 'vitals',
+  activity: {
+    id: 'activity',
     href: '/app/starter',
     index: '04',
-    label: 'Vitals',
+    label: 'Activity',
     variant: 'live',
     orb: { mode: 'wander' },
-    defaultSize: 's',
+    defaultSize: 'band',
+    // Walking figure glyph.
     glyph: (
-      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-10 0 L-5 0 L-2 -7 L2 7 L5 0 L10 0" />
+      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="1.5" cy="-8" r="2.1" />
+        <path d="M0.8 -4.5 L-0.8 0.5 L-4 7" />
+        <path d="M-0.8 0.5 L2.5 3.5 L2.5 7.5" />
+        <path d="M-2.5 -1 L0.8 -4.5 L4.5 -2.5" />
       </svg>
     ),
+    // A heartbeat trace sweeping the band — two beats and a faint echo
+    // top-right. Kept clear of the bottom-left label at any tile size.
     art: (
-      <svg className="art" viewBox="0 0 210 118">
-        <path className="mot" d="M38 47 L74 47 L89 27 L104 70 L119 47 L172 47" />
-        <g className="orb"><circle className="glow" r="8" /><circle className="node" r="3.2" /></g>
-      </svg>
-    ),
-  },
-  peak: {
-    id: 'peak',
-    href: '/app/starter',
-    index: '03',
-    label: 'Peak',
-    orb: { mode: 'still', roam: 'ring', pt: '105,125' },
-    defaultSize: 'tall',
-    glyph: (
-      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M2 -10 L-5 1 L0 1 L-2 10 L5 -1 L0 -1 L2 -10 Z" />
-      </svg>
-    ),
-    art: (
-      <svg className="art" viewBox="0 0 210 250">
-        <circle className="mot" cx="105" cy="125" r="40" />
-        <g className="orb"><circle className="glow" r="12" /><circle className="node" r="3.4" /></g>
-      </svg>
-    ),
-  },
-  brand: {
-    id: 'brand',
-    href: '/app/starter',
-    index: '05',
-    label: 'Brand',
-    orb: { mode: 'still', roam: 'spoke', pt: '105,112' },
-    defaultSize: 'tall',
-    glyph: (
-      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-8 -5 L0 9 L8 -5" />
-      </svg>
-    ),
-    art: (
-      <svg className="art" viewBox="0 0 210 250">
-        <g style={{ opacity: 0.65 }}>
-          <line className="motd" x1="105" y1="112" x2="105" y2="68" /><line className="motd" x1="105" y1="112" x2="145" y2="90" />
-          <line className="motd" x1="105" y1="112" x2="145" y2="134" /><line className="motd" x1="105" y1="112" x2="65" y2="134" />
-          <line className="motd" x1="105" y1="112" x2="65" y2="90" />
-        </g>
-        <g className="orb"><circle className="glow" r="10" /><circle className="node" r="3.4" /></g>
-      </svg>
-    ),
-  },
-  finance: {
-    id: 'finance',
-    href: '/app/starter',
-    index: '07',
-    label: 'Finance',
-    variant: 'fin',
-    orb: { mode: 'hop' },
-    defaultSize: 'm',
-    glyph: (
-      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M-9 6 L-3 0 L2 5 L9 -4" /><path d="M4 -4 L9 -4 L9 1" />
-      </svg>
-    ),
-    art: (
-      <svg className="art" viewBox="0 0 434 118">
-        <g style={{ opacity: 0.8 }}>
-          <line className="mot" x1="190" y1="50" x2="190" y2="88" /><rect className="candle" x="184" y="58" width="12" height="20" rx="2" />
-          <line className="mot" x1="252" y1="44" x2="252" y2="84" /><rect className="candle" x="246" y="51" width="12" height="23" rx="2" />
-          <line className="mot" x1="314" y1="36" x2="314" y2="78" /><rect className="candle" x="308" y="43" width="12" height="25" rx="2" />
-          <line className="mot" x1="376" y1="26" x2="376" y2="70" /><rect className="candle" x="370" y="33" width="12" height="27" rx="2" />
-        </g>
+      <svg className="art" viewBox="0 0 658 118">
+        <path className="mot" d="M30 62 H148 L166 50 L184 62 H232 L248 22 L264 88 L280 62 H414 L432 54 L450 62 H508 L522 34 L536 80 L550 62 H628" />
+        <path className="motd" d="M556 22 H584 L592 16 L600 22 H628" />
         <g className="orb"><circle className="glow" r="9" /><circle className="node" r="3.4" /></g>
       </svg>
     ),
+    stat: (s) =>
+      s.burnKcalToday != null
+        ? { value: s.burnKcalToday.toLocaleString('en-US'), unit: 'kcal' }
+        : null,
+  },
+  hydration: {
+    id: 'hydration',
+    href: '/app/starter',
+    index: '05',
+    label: 'Hydration',
+    variant: 'live',
+    orb: { mode: 'wander' },
+    defaultSize: 'band',
+    // Water droplet glyph, with an inner highlight so it never reads as the
+    // Calories flame.
+    glyph: (
+      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M0 -10 C0 -10 -8 -1 -8 4 a8 8 0 0 0 16 0 C8 -1 0 -10 0 -10 Z" />
+        <path d="M-3.5 4.5 a3.5 3.5 0 0 0 3 3" strokeWidth="1.1" opacity="0.7" />
+      </svg>
+    ),
+    // A water surface: two offset wave lines the orb rides across the band.
+    // Held in the top third so it clears the bottom-left label.
+    art: (
+      <svg className="art" viewBox="0 0 658 118">
+        <path className="mot" d="M30 40 Q76 24 122 40 T214 40 T306 40 T398 40 T490 40 T582 40 T628 40" />
+        <path className="motd" d="M30 54 Q76 40 122 54 T214 54 T306 54 T398 54 T490 54 T582 54 T628 54" />
+        <g className="orb"><circle className="glow" r="9" /><circle className="node" r="3.4" /></g>
+      </svg>
+    ),
+    stat: (s) =>
+      s.waterMlToday != null ? { value: s.waterMlToday.toLocaleString('en-US'), unit: 'ml' } : null,
   },
 }
 
-/**
- * The Library descriptor. Like Vee, this is a special locked tile (NOT an href
- * CoreTile): tapping it opens the full-screen app-manager overlay, not a route.
- * It is always present on every dashboard and can never be removed. It still
- * drags, resizes, and can be re-designed in edit mode. Rendered by DashboardGrid
- * which reads this descriptor and the same glyph + animated orb art pattern as
- * the core tiles, so it sits in the grid looking native.
- */
-export const LIBRARY_TILE = {
-  id: 'library' as const,
-  label: 'Library',
-  index: '00',
-  defaultSize: 'm' as TileSize,
-  /** The living orb wanders the two shelf lines, exactly like the core tiles.
-   *  Without this descriptor the tile emitted no `data-orb`, so veeTilesAnim never
-   *  positioned the orb — it sat glowing at viewBox (0,0), a stray light clipped at
-   *  the tile's top edge. With it, the orb tracks the shelf like its siblings. */
-  orb: { mode: 'wander' },
-  /** Top-right stacked-books glyph (open book, two facing leaves). */
-  glyph: (
-    <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M0 -6 C-1.7 -7.4 -3.9 -8 -7 -7.5 L-7 7.5 C-3.9 8 -1.7 7.4 0 6" />
-      <path d="M0 -6 C1.7 -7.4 3.9 -8 7 -7.5 L7 7.5 C3.9 8 1.7 7.4 0 6" />
-      <line x1="0" y1="-6" x2="0" y2="6" />
-    </svg>
-  ),
-  /** Animated orb art: the orb roams a gentle shelf line, matching core tiles. */
-  art: (
-    <svg className="art" viewBox="0 0 210 118">
-      <path className="motd" d="M46 46 H164" />
-      <path className="motd" d="M46 72 H164" />
-      <g className="orb" transform="translate(105 59)"><circle className="glow" r="9" /><circle className="node" r="3.4" /></g>
-    </svg>
-  ),
-}
-
-/** Is this id the special locked Library tile? */
-export const isLibraryId = (id: string) => id === LIBRARY_TILE.id
-
-/** The Vee centrepiece descriptor. Vee is locked: never draggable or removable. */
-export const VEE_TILE = {
-  id: 'vee' as const,
-  href: '/app/starter',
-  index: '06',
-  label: 'Vee',
-  kicker: 'Your AI mentor',
-}
-
-export type HomeTileId = CoreTileId | 'vee' | 'library'
+export type HomeTileId = CoreTileId
 
 /**
- * The default home order on a fresh dashboard. Combined with the seeded sizes
- * (Train hero, Fuel/Brand/Peak tall, Library/Finance m, Vee big) and the grid's
- * dense auto-flow: Train the wide hero up top, Fuel a tall on the right, Library a
- * 2-wide band high in the second row (the always-on "your apps" shelf, the
- * platform's front door; building and uploading tiles live inside it), Vee the
- * 2x2 centre, talls down the sides, Finance a 2-wide band at the foot. Every tile
- * drags, resizes, and can be removed. User-built tiles append.
+ * The home order: the Overview band leads as the holistic headline, Weight and
+ * Calories sit side by side as 2x2 centrepieces, and Activity closes as a
+ * full-width band at the foot. On the phone (2 cols) they stack.
  */
-export const DEFAULT_HOME_ORDER: HomeTileId[] = [
-  'train',
-  'fuel',
-  'library',
-  'vitals',
-  'vee',
-  'brand',
-  'peak',
-  'finance',
-]
+export const DEFAULT_HOME_ORDER: HomeTileId[] = ['overview', 'weight', 'calories', 'activity', 'hydration']
 
-/** Is this id one of the pre-installed core tiles (incl. Vee)? */
-export function isCoreId(id: string): id is CoreTileId | 'vee' {
-  return id === 'vee' || id in CORE_TILES
+/** Is this id one of the pre-installed core tiles? */
+export function isCoreId(id: string): id is CoreTileId {
+  return id in CORE_TILES
 }
 
-/** Is this id any home tile (a core tile, Vee, or the locked Library)? */
-export const isHomeId = (id: string): id is HomeTileId => isLibraryId(id) || isCoreId(id)
+/** Is this id any home tile? */
+export const isHomeId = (id: string): id is HomeTileId => isCoreId(id)
 
-/** Default size for any home tile id. Vee defaults to the 2x2 centrepiece. */
+/** Default size for any home tile id. */
 export function coreDefaultSize(id: HomeTileId): TileSize {
-  if (id === 'vee') return 'big'
-  if (id === 'library') return LIBRARY_TILE.defaultSize
   return CORE_TILES[id].defaultSize
 }

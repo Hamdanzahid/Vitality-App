@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calories</title>
+<style>
+  :root {
+    --bg: #060a08;
+    --panel: rgba(110, 231, 183, 0.045);
+    --border: rgba(110, 231, 183, 0.14);
+    --border-soft: rgba(110, 231, 183, 0.08);
+    --fg: #e7efe9;
+    --muted: rgba(231, 239, 233, 0.55);
+    --faint: rgba(231, 239, 233, 0.32);
+    --mint: #6ee7b7;
+    --mint-ink: #042a1c;
+    --gold: #e8c878;
+    --bad: #f0a3a3;
+    /* macro palette — calories mint (brand), then a distinct trio */
+    --cal: #6ee7b7;
+    --pro: #b794f6;
+    --carb: #e8c878;
+    --fat: #f5a3a3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 32px; }
+  .date { color: var(--faint); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* ── concentric rings row ── */
+  .budget { display: flex; align-items: center; gap: 26px; margin: 20px 0 24px; flex-wrap: wrap; }
+  .ringBox { flex: 0 0 auto; width: 168px; height: 168px; position: relative; }
+  .ringBox svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ringBox .track { fill: none; stroke: rgba(255,255,255,0.05); }
+  .ringBox .prog { fill: none; stroke-linecap: round; transition: stroke-dashoffset 0.55s ease; }
+  .ringMid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ringMid .n { font-size: 21px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
+  .ringMid .u { font-size: 9.5px; color: var(--faint); letter-spacing: 0.14em; text-transform: uppercase; margin-top: 2px; }
+
+  .bInfo { flex: 1 1 250px; min-width: 235px; }
+  .bInfo .big { font-size: 17px; margin-bottom: 3px; }
+  .bInfo .big b { font-variant-numeric: tabular-nums; }
+  .bInfo .big.over b { color: var(--gold); }
+  .bInfo .sub { color: var(--muted); font-size: 13.5px; }
+  .goalBtn { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 12px; padding: 0; text-decoration: underline; margin-top: 6px; }
+
+  /* ── macro legend ── */
+  .macros { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-soft); display: flex; flex-direction: column; gap: 9px; }
+  .macro { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+  .macro .lab { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .macro .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .macro .barT { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .macro .barF { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+  .macro .val { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .macro .val b { color: var(--fg); font-weight: 650; }
+  .macroEdit { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 12px; padding: 4px 0 0; text-decoration: underline; align-self: flex-start; }
+
+  /* ── add row ── */
+  .addRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-bottom: 8px; }
+  .addRow input {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    color: var(--fg); padding: 11px 14px; font-size: 15px; outline: none; min-width: 0;
+  }
+  .addRow input:focus { border-color: var(--mint); }
+  #inName { flex: 3 1 160px; }
+  #inKcal { flex: 1 1 84px; }
+  .macroIn { flex: 1 1 58px; width: 58px; text-align: center; padding-left: 8px; padding-right: 8px; }
+  /* Hide native number-input spin buttons so text-align:center actually centers
+     the digits — with the spinner present, Chrome/Firefox reserve space on the
+     right and the value visibly drifts left. */
+  .addRow input[type="number"]::-webkit-outer-spin-button,
+  .addRow input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .addRow input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  #inP:focus { border-color: var(--pro); }
+  #inC:focus { border-color: var(--carb); }
+  #inF:focus { border-color: var(--fat); }
+  .addRow button {
+    border: none; border-radius: 12px; padding: 11px 18px; font-weight: 700;
+    font-size: 15px; cursor: pointer;
+  }
+  #addBtn { background: var(--mint); color: var(--mint-ink); flex: 0 0 auto; }
+  #addBtn:active { transform: translateY(1px); }
+  .hint { color: var(--faint); font-size: 12px; text-align: center; margin-bottom: 18px; }
+
+  .photoBtn {
+    display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%;
+    border: none; border-radius: 12px; padding: 11px 18px; font-weight: 700; font-size: 15px; cursor: pointer;
+    background: rgba(110, 231, 183, 0.08); border: 1px dashed var(--border);
+    color: var(--mint); margin-bottom: 6px;
+  }
+  .photoBtn:hover { background: rgba(110, 231, 183, 0.12); }
+  .photoBtn svg { width: 18px; height: 18px; }
+
+  /* ── AI result panel ── */
+  .aiPanel {
+    border: 1px solid var(--border); border-radius: 16px; background: var(--panel);
+    padding: 16px; margin-bottom: 20px;
+  }
+  .aiPanel.hidden { display: none; }
+  .aiHead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .aiHead .t { font-weight: 700; }
+  .aiHead .conf { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .aiItems { list-style: none; margin-bottom: 10px; }
+  .aiItems li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+  .aiItems input[type="checkbox"] { accent-color: var(--mint); width: 16px; height: 16px; flex: 0 0 auto; }
+  .aiItems .nmwrap { flex: 1; min-width: 0; }
+  .aiItems .nm { display: block; }
+  .aiItems .macline { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .aiItems .macline .p { color: var(--pro); } .aiItems .macline .c { color: var(--carb); } .aiItems .macline .f { color: var(--fat); }
+  .aiItems .kc { font-variant-numeric: tabular-nums; font-weight: 600; flex: 0 0 auto; }
+  .aiNote { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; font-style: italic; }
+  .aiActs { display: flex; gap: 10px; }
+  .aiActs button { flex: 1; border: none; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  #aiAdd { background: var(--mint); color: var(--mint-ink); }
+  #aiCancel { background: none; border: 1px solid var(--border); color: var(--muted); }
+  .spin {
+    display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(110,231,183,0.25);
+    border-top-color: var(--mint); border-radius: 50%; animation: sp 0.8s linear infinite;
+  }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .err { color: var(--bad); font-size: 13.5px; }
+
+  /* ── today's log ── */
+  h2 { font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 20px; margin: 4px 0 8px; }
+  .log { list-style: none; margin-bottom: 26px; }
+  .log li { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--border-soft); }
+  .log .t { color: var(--faint); font-size: 12px; width: 46px; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+  .log .nwrap { flex: 1; min-width: 0; }
+  .log .n { display: block; }
+  .log .macsub { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .log .macsub .p { color: var(--pro); } .log .macsub .c { color: var(--carb); } .log .macsub .f { color: var(--fat); }
+  .log .k { font-weight: 600; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+  .log .del { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 16px; padding: 4px 6px; border-radius: 8px; flex: 0 0 auto; }
+  .log .del:hover { color: var(--bad); background: rgba(240,163,163,0.08); }
+  .emptyLog { color: var(--faint); padding: 14px 4px; font-size: 14px; }
+
+  /* ── week bars ── */
+  .week { display: flex; gap: 8px; align-items: flex-end; height: 96px; padding: 0 2px; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px; background: rgba(110,231,183,0.28); min-height: 2px; }
+  .bar.today { background: var(--mint); }
+  .bar.over { background: var(--gold); }
+  .day .lbl { font-size: 10.5px; color: var(--faint); letter-spacing: 0.06em; }
+  .day .val { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Calories</h1>
+    <span class="date" id="today"></span>
+  </div>
+
+  <div class="budget">
+    <div class="ringBox">
+      <svg viewBox="0 0 168 168">
+        <circle class="track" cx="84" cy="84" r="77" stroke-width="8" />
+        <circle class="prog" id="ringCal" cx="84" cy="84" r="77" stroke-width="8" stroke="var(--cal)" />
+        <circle class="track" cx="84" cy="84" r="64" stroke-width="8" />
+        <circle class="prog" id="ringPro" cx="84" cy="84" r="64" stroke-width="8" stroke="var(--pro)" />
+        <circle class="track" cx="84" cy="84" r="52" stroke-width="8" />
+        <circle class="prog" id="ringCarb" cx="84" cy="84" r="52" stroke-width="8" stroke="var(--carb)" />
+        <circle class="track" cx="84" cy="84" r="40" stroke-width="8" />
+        <circle class="prog" id="ringFat" cx="84" cy="84" r="40" stroke-width="8" stroke="var(--fat)" />
+        <!-- clean dark well so the centre number stays legible over any ring colour -->
+        <circle cx="84" cy="84" r="33" fill="var(--bg)" />
+      </svg>
+      <div class="ringMid">
+        <span class="n" id="ringN">0</span>
+        <span class="u">kcal</span>
+      </div>
+    </div>
+    <div class="bInfo">
+      <p class="big" id="budgetLine"></p>
+      <p class="sub" id="budgetSub"></p>
+      <button class="goalBtn" id="goalBtn">change daily goal</button>
+
+      <div class="macros" id="macros"></div>
+      <button class="macroEdit" id="macroEdit">adjust macro goals</button>
+    </div>
+  </div>
+
+  <button class="photoBtn" id="photoBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    <span id="photoLbl">Scan</span>
+  </button>
+  <input type="file" id="photoInput" accept="image/*" style="display:none" />
+
+  <div class="aiPanel hidden" id="aiPanel"></div>
+
+  <form class="addRow" id="addForm">
+    <input id="inName" type="text" placeholder="Food (manual entry)" required />
+    <input id="inKcal" type="number" min="1" max="5000" placeholder="kcal" />
+    <input id="inP" class="macroIn" type="number" min="0" max="500" placeholder="P" title="Protein (g)" />
+    <input id="inC" class="macroIn" type="number" min="0" max="500" placeholder="C" title="Carbs (g)" />
+    <input id="inF" class="macroIn" type="number" min="0" max="500" placeholder="F" title="Fat (g)" />
+    <button id="addBtn" type="submit">Add</button>
+  </form>
+  <p class="hint" style="margin-bottom:22px">Type the calories, or fill P / C / F grams and the calories fill in for you.</p>
+
+  <h2>Today's log</h2>
+  <ul class="log" id="log"></ul>
+
+  <h2>Last 7 days</h2>
+  <div class="week" id="week"></div>
+</div>
+
+<script>
+(function () {
+  'use strict'
+
+  // days: {'YYYY-MM-DD': [{n, k, p, c, f, t}]}; macros: explicit gram goals or null (derive from kcal goal)
+  var state = { goal: 2000, macros: null, days: {} }
+
+  var MACRO_KEYS = [
+    { key: 'protein', ent: 'p', lbl: 'Protein', vr: '--pro', kcalPerG: 4 },
+    { key: 'carbs',   ent: 'c', lbl: 'Carbs',   vr: '--carb', kcalPerG: 4 },
+    { key: 'fat',     ent: 'f', lbl: 'Fat',     vr: '--fat', kcalPerG: 9 },
+  ]
+
+  function persist() { window.Vitality.save(state) }
+
+  function todayStr() {
+    var n = new Date()
+    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0')
+  }
+  function nowHM() {
+    var n = new Date()
+    return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0')
+  }
+  function entries() {
+    var d = todayStr()
+    if (!state.days[d]) state.days[d] = []
+    return state.days[d]
+  }
+  function totalFor(dateStr) {
+    var es = state.days[dateStr] || []
+    var t = 0
+    for (var i = 0; i < es.length; i++) t += es[i].k
+    return t
+  }
+  function macroTotals(dateStr) {
+    var es = state.days[dateStr] || []
+    var t = { protein: 0, carbs: 0, fat: 0 }
+    for (var i = 0; i < es.length; i++) {
+      t.protein += es[i].p || 0
+      t.carbs += es[i].c || 0
+      t.fat += es[i].f || 0
+    }
+    return t
+  }
+  // Explicit macro goals if set, else a 30% / 40% / 30% split of the calorie goal.
+  function macroGoals() {
+    var m = state.macros
+    if (m && isFinite(m.protein) && isFinite(m.carbs) && isFinite(m.fat)) return m
+    var g = state.goal
+    return {
+      protein: Math.round((g * 0.30) / 4),
+      carbs: Math.round((g * 0.40) / 4),
+      fat: Math.round((g * 0.30) / 9),
+    }
+  }
+
+  /* ── rings (calories + 3 macros) ── */
+  function setRing(id, r, frac) {
+    var circ = 2 * Math.PI * r
+    var el = document.getElementById(id)
+    el.style.strokeDasharray = circ
+    el.style.strokeDashoffset = circ * (1 - Math.max(0, Math.min(frac, 1)))
+  }
+  function renderBudget() {
+    var used = totalFor(todayStr())
+    var goal = state.goal
+    setRing('ringCal', 77, goal > 0 ? used / goal : 0)
+
+    var mt = macroTotals(todayStr())
+    var mg = macroGoals()
+    setRing('ringPro', 64, mg.protein > 0 ? mt.protein / mg.protein : 0)
+    setRing('ringCarb', 52, mg.carbs > 0 ? mt.carbs / mg.carbs : 0)
+    setRing('ringFat', 40, mg.fat > 0 ? mt.fat / mg.fat : 0)
+
+    document.getElementById('ringN').textContent = used.toLocaleString('en-US')
+    var left = goal - used
+    var bl = document.getElementById('budgetLine')
+    bl.className = 'big' + (left < 0 ? ' over' : '')
+    bl.innerHTML = left >= 0
+      ? '<b>' + left.toLocaleString('en-US') + '</b> kcal left today'
+      : '<b>' + Math.abs(left).toLocaleString('en-US') + '</b> kcal over budget'
+    document.getElementById('budgetSub').textContent = 'Daily goal: ' + goal.toLocaleString('en-US') + ' kcal'
+
+    renderMacros(mt, mg)
+  }
+
+  function renderMacros(mt, mg) {
+    var html = ''
+    MACRO_KEYS.forEach(function (m) {
+      var used = Math.round(mt[m.key])
+      var goal = mg[m.key]
+      var frac = goal > 0 ? Math.min(used / goal, 1) : 0
+      html += '<div class="macro">'
+        + '<span class="lab"><span class="dot" style="background:var(' + m.vr + ')"></span>' + m.lbl + '</span>'
+        + '<span class="barT"><span class="barF" style="width:' + (frac * 100).toFixed(1) + '%;background:var(' + m.vr + ')"></span></span>'
+        + '<span class="val"><b>' + used + '</b> / ' + goal + ' g</span>'
+        + '</div>'
+    })
+    document.getElementById('macros').innerHTML = html
+  }
+
+  /* ── today's log ── */
+  function macLine(e, cls) {
+    var parts = []
+    if (e.p) parts.push('<span class="p">P ' + Math.round(e.p) + '</span>')
+    if (e.c) parts.push('<span class="c">C ' + Math.round(e.c) + '</span>')
+    if (e.f) parts.push('<span class="f">F ' + Math.round(e.f) + '</span>')
+    return parts.length ? '<span class="' + cls + '">' + parts.join(' · ') + '</span>' : ''
+  }
+  function renderLog() {
+    var el = document.getElementById('log')
+    var es = entries()
+    if (!es.length) { el.innerHTML = '<li class="emptyLog" style="border:none">Nothing logged yet today.</li>'; return }
+    var html = ''
+    for (var i = es.length - 1; i >= 0; i--) {
+      var e = es[i]
+      var sub = macLine(e, 'macsub')
+      html += '<li><span class="t">' + (e.t || '') + '</span>'
+        + '<span class="nwrap"><span class="n">' + esc(e.n) + '</span>' + sub + '</span>'
+        + '<span class="k">' + e.k.toLocaleString('en-US') + ' kcal</span>'
+        + '<button class="del" data-i="' + i + '" aria-label="Delete">×</button></li>'
+    }
+    el.innerHTML = html
+    el.querySelectorAll('.del').forEach(function (b) {
+      b.addEventListener('click', function () {
+        entries().splice(+b.getAttribute('data-i'), 1)
+        persist(); renderAll()
+      })
+    })
+  }
+
+  /* ── last 7 days bars ── */
+  function renderWeek() {
+    var el = document.getElementById('week')
+    var html = ''
+    var days = []
+    var max = state.goal
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i)
+      var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+      var tot = totalFor(key)
+      if (tot > max) max = tot
+      days.push({ key: key, tot: tot, lbl: d.toLocaleDateString('en-US', { weekday: 'short' }), isToday: i === 0 })
+    }
+    days.forEach(function (d) {
+      var h = d.tot > 0 ? Math.max((d.tot / max) * 100, 4) : 2
+      var cls = 'bar' + (d.isToday ? ' today' : '') + (d.tot > state.goal ? ' over' : '')
+      html += '<div class="day"><span class="val">' + (d.tot ? (d.tot >= 1000 ? (d.tot / 1000).toFixed(1) + 'k' : d.tot) : '') + '</span>'
+        + '<div class="' + cls + '" style="height:' + h + '%"></div>'
+        + '<span class="lbl">' + d.lbl + '</span></div>'
+    })
+    el.innerHTML = html
+  }
+
+  function renderAll() { renderBudget(); renderLog(); renderWeek() }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    })
+  }
+
+  /* ── manual add (kcal and/or macros) ── */
+  document.getElementById('addForm').addEventListener('submit', function (ev) {
+    ev.preventDefault()
+    var n = document.getElementById('inName').value.trim()
+    if (!n) return
+    var k = parseInt(document.getElementById('inKcal').value, 10)
+    var p = parseFloat(document.getElementById('inP').value)
+    var c = parseFloat(document.getElementById('inC').value)
+    var f = parseFloat(document.getElementById('inF').value)
+    p = isFinite(p) && p > 0 ? p : 0
+    c = isFinite(c) && c > 0 ? c : 0
+    f = isFinite(f) && f > 0 ? f : 0
+    // If calories were left blank but macros given, compute kcal from the macros.
+    if (!isFinite(k) || k <= 0) {
+      if (p || c || f) k = Math.round(4 * p + 4 * c + 9 * f)
+      else return // need at least calories or one macro
+    }
+    var e = { n: n, k: k, t: nowHM() }
+    if (p) e.p = p; if (c) e.c = c; if (f) e.f = f
+    entries().push(e)
+    ;['inName', 'inKcal', 'inP', 'inC', 'inF'].forEach(function (id) { document.getElementById(id).value = '' })
+    persist(); renderAll()
+  })
+
+  /* ── goals ── */
+  document.getElementById('goalBtn').addEventListener('click', function () {
+    var raw = window.prompt('Daily calorie goal (kcal):', state.goal)
+    if (raw === null) return
+    var v = parseInt(raw, 10)
+    if (!isFinite(v) || v < 500 || v > 10000) return
+    state.goal = v
+    persist(); renderAll()
+  })
+
+  document.getElementById('macroEdit').addEventListener('click', function () {
+    var cur = macroGoals()
+    var p = window.prompt('Protein goal (g/day):', cur.protein)
+    if (p === null) return
+    var c = window.prompt('Carbs goal (g/day):', cur.carbs)
+    if (c === null) return
+    var f = window.prompt('Fat goal (g/day):', cur.fat)
+    if (f === null) return
+    var np = parseInt(p, 10), nc = parseInt(c, 10), nf = parseInt(f, 10)
+    if ([np, nc, nf].some(function (x) { return !isFinite(x) || x < 0 || x > 1000 })) return
+    state.macros = { protein: np, carbs: nc, fat: nf }
+    persist(); renderAll()
+  })
+
+  /* ── photo → AI estimate ── */
+  var photoBtn = document.getElementById('photoBtn')
+  var photoLbl = document.getElementById('photoLbl')
+  var aiPanel = document.getElementById('aiPanel')
+  var pendingItems = null
+
+  photoBtn.addEventListener('click', function () {
+    document.getElementById('photoInput').click()
+  })
+
+  document.getElementById('photoInput').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0]
+    ev.target.value = ''
+    if (!file) return
+    setBusy(true)
+    downscale(file).then(function (b64) {
+      return window.Vitality.estimate(b64, 'image/jpeg')
+    }).then(function (result) {
+      setBusy(false)
+      showAiResult(result)
+    }).catch(function (err) {
+      setBusy(false)
+      showAiError(err && err.message)
+    })
+  })
+
+  function setBusy(busy) {
+    photoBtn.disabled = busy
+    photoLbl.innerHTML = busy ? '<span class="spin"></span>&nbsp; Scanning…' : 'Scan'
+  }
+
+  function downscale(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image()
+      var url = URL.createObjectURL(file)
+      img.onload = function () {
+        URL.revokeObjectURL(url)
+        var MAX = 1024
+        var s = Math.min(1, MAX / Math.max(img.width, img.height))
+        var c = document.createElement('canvas')
+        c.width = Math.round(img.width * s)
+        c.height = Math.round(img.height * s)
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+        var dataUrl = c.toDataURL('image/jpeg', 0.85)
+        resolve(dataUrl.slice(dataUrl.indexOf(',') + 1))
+      }
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('bad_image')) }
+      img.src = url
+    })
+  }
+
+  function showAiResult(r) {
+    if (!r || !Array.isArray(r.items) || !r.items.length) { showAiError('no_food_found'); return }
+    pendingItems = r.items
+    var html = '<div class="aiHead"><span class="t">AI found:</span>'
+      + '<span class="conf">' + esc(r.confidence || 'medium') + ' confidence</span></div>'
+    html += '<ul class="aiItems">'
+    r.items.forEach(function (it, i) {
+      var macs = []
+      if (it.protein_g != null) macs.push('<span class="p">P ' + it.protein_g + '</span>')
+      if (it.carbs_g != null) macs.push('<span class="c">C ' + it.carbs_g + '</span>')
+      if (it.fat_g != null) macs.push('<span class="f">F ' + it.fat_g + '</span>')
+      html += '<li><input type="checkbox" checked data-i="' + i + '" id="ai' + i + '">'
+        + '<span class="nmwrap"><label class="nm" for="ai' + i + '">' + esc(it.name) + '</label>'
+        + (macs.length ? '<span class="macline">' + macs.join(' · ') + ' g</span>' : '') + '</span>'
+        + '<span class="kc">' + it.kcal.toLocaleString('en-US') + ' kcal</span></li>'
+    })
+    html += '</ul>'
+    if (r.note) html += '<p class="aiNote">' + esc(r.note) + '</p>'
+    html += '<div class="aiActs"><button id="aiAdd" type="button">Add to log</button>'
+      + '<button id="aiCancel" type="button">Discard</button></div>'
+    aiPanel.innerHTML = html
+    aiPanel.classList.remove('hidden')
+    document.getElementById('aiAdd').addEventListener('click', function () {
+      var t = nowHM()
+      aiPanel.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+        if (!cb.checked) return
+        var it = pendingItems[+cb.getAttribute('data-i')]
+        var e = { n: it.name, k: it.kcal, t: t }
+        if (it.protein_g != null) e.p = it.protein_g
+        if (it.carbs_g != null) e.c = it.carbs_g
+        if (it.fat_g != null) e.f = it.fat_g
+        entries().push(e)
+      })
+      hideAi(); persist(); renderAll()
+    })
+    document.getElementById('aiCancel').addEventListener('click', hideAi)
+  }
+
+  function showAiError(reason) {
+    var msg = reason === 'missing_api_key'
+      ? 'The AI needs an Anthropic API key. Add ANTHROPIC_API_KEY to .env.local and restart.'
+      : reason === 'no_food_found'
+        ? 'Couldn\'t find any food in that image. Try a clearer photo.'
+        : 'Estimation failed (' + esc(reason || 'unknown') + '). Try again.'
+    aiPanel.innerHTML = '<p class="err">' + msg + '</p>'
+      + '<div class="aiActs" style="margin-top:10px"><button id="aiCancel" type="button">Dismiss</button></div>'
+    aiPanel.classList.remove('hidden')
+    document.getElementById('aiCancel').addEventListener('click', hideAi)
+  }
+
+  function hideAi() { aiPanel.classList.add('hidden'); aiPanel.innerHTML = ''; pendingItems = null }
+
+  /* ── boot ── */
+  document.getElementById('today').textContent =
+    new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  window.Vitality.load().then(function (data) {
+    if (data && !Array.isArray(data) && typeof data === 'object') {
+      state.goal = typeof data.goal === 'number' && data.goal >= 500 ? data.goal : 2000
+      state.days = data.days && typeof data.days === 'object' ? data.days : {}
+      var m = data.macros
+      state.macros = m && typeof m === 'object' && isFinite(m.protein) && isFinite(m.carbs) && isFinite(m.fat)
+        ? { protein: m.protein, carbs: m.carbs, fat: m.fat } : null
+    }
+    renderAll()
+  })
+})()
+</script>
+</body>
+</html>

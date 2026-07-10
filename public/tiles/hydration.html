@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hydration</title>
+<style>
+  :root {
+    --bg: #060a08;
+    --panel: rgba(110, 231, 183, 0.045);
+    --border: rgba(110, 231, 183, 0.14);
+    --border-soft: rgba(110, 231, 183, 0.08);
+    --fg: #e7efe9;
+    --muted: rgba(231, 239, 233, 0.55);
+    --faint: rgba(231, 239, 233, 0.32);
+    --mint: #6ee7b7;
+    --mint-ink: #042a1c;
+    --gold: #e8c878;
+    --bad: #f0a3a3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* ── header ── */
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 32px; letter-spacing: 0.2px; }
+  .date { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+
+  /* ── hero: glass + readout ── */
+  .hero { display: flex; gap: 26px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
+  .glassWrap { flex: 0 0 auto; }
+  .glass { display: block; width: 118px; height: 158px; }
+  .readout { flex: 1 1 220px; min-width: 200px; }
+  .bignum { font-size: 40px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+  .bignum small { font-size: 17px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .goalline { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .goalline b { color: var(--mint); font-weight: 600; }
+  .goalline.done b { color: var(--mint); }
+  .goalEdit { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--faint); }
+  .goalEdit a { color: var(--mint); cursor: pointer; border-bottom: 1px dashed rgba(110,231,183,0.4); }
+  .unitTog { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-left: 10px; vertical-align: middle; }
+  .unitTog button { background: none; border: none; color: var(--muted); font: 600 11px/1 inherit; letter-spacing: 0.06em; padding: 6px 12px; cursor: pointer; }
+  .unitTog button.on { background: var(--mint); color: var(--mint-ink); }
+
+  /* ── quick add ── */
+  .adds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .add { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 12px; cursor: pointer; text-align: center; transition: border-color 0.15s, background 0.15s; }
+  .add:hover { border-color: var(--mint); background: rgba(110, 231, 183, 0.08); }
+  .add:active { transform: translateY(1px); }
+  .add .amt { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+  .add .amt small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .add .lbl { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-top: 4px; }
+
+  .customRow { display: flex; gap: 10px; margin-bottom: 8px; }
+  .customRow input { flex: 1 1 auto; background: rgba(0,0,0,0.22); border: 1px solid var(--border); border-radius: 12px; color: var(--fg); padding: 11px 14px; font-size: 15px; outline: none; min-width: 0; }
+  .customRow input:focus { border-color: var(--mint); }
+  .customRow button { flex: 0 0 auto; background: var(--mint); color: var(--mint-ink); border: none; border-radius: 12px; padding: 11px 22px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .customRow button:active { transform: translateY(1px); }
+  .undo { font-size: 13px; color: var(--faint); margin: 2px 2px 24px; min-height: 18px; }
+  .undo a { color: var(--mint); cursor: pointer; }
+
+  /* ── today's log ── */
+  h2 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 22px; margin-bottom: 12px; }
+  .log { list-style: none; margin-bottom: 24px; }
+  .log li { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--border-soft); }
+  .log li .li-ml { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .log li .li-ml small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 2px; }
+  .log li .li-t { color: var(--faint); font-size: 13px; }
+  .log li .li-x { margin-left: auto; background: none; border: none; color: var(--faint); font-size: 17px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  .log li .li-x:hover { color: var(--bad); }
+  .empty { color: var(--faint); font-size: 14px; padding: 6px 2px 0; }
+
+  /* ── last 7 days ── */
+  .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 132px; }
+  .bar { display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; justify-content: flex-end; }
+  .bar .col { width: 62%; max-width: 34px; border-radius: 6px 6px 3px 3px; background: rgba(110, 231, 183, 0.28); min-height: 3px; position: relative; transition: height 0.2s; }
+  .bar .col.hit { background: var(--mint); box-shadow: 0 0 10px rgba(110, 231, 183, 0.35); }
+  .bar .col.today { outline: 1px solid rgba(110, 231, 183, 0.5); outline-offset: 2px; }
+  .bar .v { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar .d { font-size: 10.5px; letter-spacing: 0.06em; color: var(--faint); }
+  .bar .d.today { color: var(--mint); }
+  .barsHead { display: flex; align-items: baseline; justify-content: space-between; }
+  .barsHead .avg { font-size: 12px; color: var(--muted); }
+  .barsHead .avg b { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Hydration</h1>
+    <div class="date" id="date"></div>
+  </div>
+
+  <div class="hero">
+    <div class="glassWrap">
+      <svg class="glass" viewBox="0 0 118 158" id="glass" aria-hidden="true">
+        <defs>
+          <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8ff0cb" stop-opacity="0.95" />
+            <stop offset="1" stop-color="#4bb894" stop-opacity="0.85" />
+          </linearGradient>
+          <clipPath id="glassClip">
+            <path d="M22 14 L96 14 L88 148 Q88 152 84 152 L34 152 Q30 152 30 148 Z" />
+          </clipPath>
+        </defs>
+        <g clip-path="url(#glassClip)">
+          <rect x="0" width="118" id="waterRect" fill="url(#water)" />
+          <path id="waveA" fill="url(#water)" opacity="0.9" />
+          <path id="waveB" fill="#9ff3d3" opacity="0.35" />
+        </g>
+        <path d="M22 14 L96 14 L88 148 Q88 152 84 152 L34 152 Q30 152 30 148 Z"
+          fill="none" stroke="rgba(110,231,183,0.5)" stroke-width="2" stroke-linejoin="round" />
+      </svg>
+    </div>
+    <div class="readout">
+      <div class="bignum" id="bignum">0<small>ml</small></div>
+      <div class="goalline" id="goalline"></div>
+      <div class="goalEdit">
+        Daily goal <a id="goalBtn"></a>
+        <span class="unitTog" id="unitTog">
+          <button data-u="ml" class="on">ML</button>
+          <button data-u="cup">CUPS</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="adds" id="adds"></div>
+  <div class="customRow">
+    <input id="customIn" type="number" inputmode="numeric" min="1" placeholder="Custom amount (ml)" />
+    <button id="customAdd">Add</button>
+  </div>
+  <div class="undo" id="undo"></div>
+
+  <h2>Today's log</h2>
+  <ul class="log" id="logList"></ul>
+
+  <div class="barsHead">
+    <h2 style="margin-bottom:12px">Last 7 days</h2>
+    <div class="avg" id="avg"></div>
+  </div>
+  <div class="bars" id="bars"></div>
+</div>
+
+<script>
+(function () {
+  /* ── helpers ── */
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function nowHM() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
+
+  var today = new Date();
+  var todayKey = dayKey(today);
+  document.getElementById('date').textContent = today
+    .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+    .toUpperCase();
+
+  /* ── state ── */
+  // { goalMl, cupMl, unit:'ml'|'cup', days:{ 'YYYY-MM-DD':[{ml,t}] } }
+  var state = { goalMl: 2500, cupMl: 250, unit: 'ml', days: {} };
+  var PRESETS = [
+    { ml: 250, lbl: 'Glass' },
+    { ml: 500, lbl: 'Bottle' },
+    { ml: 750, lbl: 'Large' },
+  ];
+
+  function pours(key) { return Array.isArray(state.days[key]) ? state.days[key] : []; }
+  function totalOn(key) { return pours(key).reduce(function (s, p) { return s + (num(p.ml) || 0); }, 0); }
+
+  function persist() { window.Vitality.save(state); }
+
+  /* ── unit display ── */
+  function toDisplay(ml) {
+    if (state.unit === 'cup') return { v: (Math.round((ml / state.cupMl) * 10) / 10), u: 'cups' };
+    return { v: Math.round(ml), u: 'ml' };
+  }
+  function fmtDisp(ml) {
+    var d = toDisplay(ml);
+    return (state.unit === 'cup' ? d.v : fmt(d.v)) + ' ' + d.u;
+  }
+
+  /* ── glass fill ── */
+  var GLASS_TOP = 16, GLASS_BOT = 150; // inner water range in viewBox y
+  function renderGlass() {
+    var total = totalOn(todayKey);
+    var pct = state.goalMl > 0 ? Math.max(0, Math.min(1, total / state.goalMl)) : 0;
+    var surfaceY = GLASS_BOT - pct * (GLASS_BOT - GLASS_TOP);
+    if (pct <= 0) surfaceY = GLASS_BOT + 8; // empty: hide below the clip
+    document.getElementById('waterRect').setAttribute('y', surfaceY);
+    document.getElementById('waterRect').setAttribute('height', Math.max(0, 160 - surfaceY));
+    waveTargetY = surfaceY;
+  }
+
+  /* animated surface waves */
+  var wavePhase = 0, waveTargetY = GLASS_BOT + 8, waveCurY = GLASS_BOT + 8;
+  function wavePath(y, amp, phase) {
+    var w = 118, pts = [];
+    for (var x = -20; x <= w + 20; x += 10) {
+      pts.push((x === -20 ? 'M' : 'L') + x + ' ' + (y + Math.sin((x / 22) + phase) * amp).toFixed(2));
+    }
+    pts.push('L' + (w + 20) + ' 160 L-20 160 Z');
+    return pts.join(' ');
+  }
+  function animateWave() {
+    wavePhase += 0.05;
+    waveCurY += (waveTargetY - waveCurY) * 0.12;
+    var empty = totalOn(todayKey) <= 0;
+    var amp = empty ? 0 : 2.4;
+    document.getElementById('waveA').setAttribute('d', wavePath(waveCurY, amp, wavePhase));
+    document.getElementById('waveB').setAttribute('d', wavePath(waveCurY + 1.5, amp, wavePhase + 1.8));
+    requestAnimationFrame(animateWave);
+  }
+
+  /* ── render ── */
+  function renderReadout() {
+    var total = totalOn(todayKey);
+    var d = toDisplay(total);
+    document.getElementById('bignum').innerHTML =
+      (state.unit === 'cup' ? d.v : fmt(d.v)) + '<small>' + d.u + '</small>';
+    var gl = document.getElementById('goalline');
+    var left = state.goalMl - total;
+    if (left > 0) {
+      gl.className = 'goalline';
+      gl.innerHTML = '<b>' + fmtDisp(left) + '</b> to reach ' + fmtDisp(state.goalMl);
+    } else {
+      gl.className = 'goalline done';
+      var over = -left;
+      gl.innerHTML = over > 0
+        ? 'Goal reached &mdash; <b>' + fmtDisp(over) + '</b> over'
+        : 'Goal reached &#10003;';
+    }
+    document.getElementById('goalBtn').textContent = fmtDisp(state.goalMl);
+  }
+
+  function renderAdds() {
+    document.getElementById('adds').innerHTML = PRESETS.map(function (p) {
+      var d = toDisplay(p.ml);
+      var amt = state.unit === 'cup' ? d.v + '<small>cup' + (d.v === 1 ? '' : 's') + '</small>' : fmt(p.ml) + '<small>ml</small>';
+      return '<div class="add" data-ml="' + p.ml + '"><div class="amt">+' + amt + '</div><div class="lbl">' + p.lbl + '</div></div>';
+    }).join('');
+  }
+
+  function renderLog() {
+    var list = pours(todayKey).slice().sort(function (a, b) { return (a.t || '') < (b.t || '') ? -1 : 1; });
+    var el = document.getElementById('logList');
+    if (!list.length) { el.innerHTML = '<div class="empty">Nothing logged yet today. Tap a glass above.</div>'; return; }
+    el.innerHTML = list.map(function (p) {
+      return '<li data-t="' + (p.t || '') + '" data-ml="' + p.ml + '">' +
+        '<span class="li-ml">+' + fmt(p.ml) + '<small>ml</small></span>' +
+        '<span class="li-t">' + (p.t || '') + '</span>' +
+        '<button class="li-x" aria-label="Remove">&times;</button></li>';
+    }).join('');
+  }
+
+  function renderUndo() {
+    var list = pours(todayKey);
+    document.getElementById('undo').innerHTML = list.length
+      ? 'Added ' + list.length + ' today. <a id="undoLink">Undo last</a>'
+      : '';
+  }
+
+  function renderBars() {
+    var days = [];
+    for (var i = 6; i >= 0; i--) {
+      var dt = new Date(today); dt.setDate(dt.getDate() - i);
+      days.push({ key: dayKey(dt), letter: dt.toLocaleDateString('en-US', { weekday: 'narrow' }), ml: totalOn(dayKey(dt)) });
+    }
+    var maxV = state.goalMl;
+    for (var j = 0; j < days.length; j++) maxV = Math.max(maxV, days[j].ml);
+    maxV = maxV || 1;
+    document.getElementById('bars').innerHTML = days.map(function (dd) {
+      var h = Math.round((dd.ml / maxV) * 96);
+      var hit = dd.ml >= state.goalMl && state.goalMl > 0;
+      var isToday = dd.key === todayKey;
+      var label = dd.ml > 0 ? (Math.round(dd.ml / 100) / 10) + 'L' : '';
+      return '<div class="bar"><div class="v">' + label + '</div>' +
+        '<div class="col' + (hit ? ' hit' : '') + (isToday ? ' today' : '') + '" style="height:' + Math.max(3, h) + 'px"></div>' +
+        '<div class="d' + (isToday ? ' today' : '') + '">' + dd.letter + '</div></div>';
+    }).join('');
+    var logged = days.filter(function (d) { return d.ml > 0; });
+    var avg = logged.length ? logged.reduce(function (s, d) { return s + d.ml; }, 0) / logged.length : 0;
+    document.getElementById('avg').innerHTML = logged.length ? 'Avg <b>' + fmtDisp(avg) + '</b>/day' : '';
+  }
+
+  function renderAll() { renderGlass(); renderReadout(); renderAdds(); renderLog(); renderUndo(); renderBars(); }
+
+  /* ── actions ── */
+  function addWater(ml) {
+    if (!(ml > 0)) return;
+    if (!Array.isArray(state.days[todayKey])) state.days[todayKey] = [];
+    state.days[todayKey].push({ ml: Math.round(ml), t: nowHM() });
+    persist(); renderAll();
+  }
+  function removeLast() {
+    var list = state.days[todayKey];
+    if (Array.isArray(list) && list.length) { list.pop(); persist(); renderAll(); }
+  }
+  function removeAt(t, ml) {
+    var list = state.days[todayKey];
+    if (!Array.isArray(list)) return;
+    var i = list.findIndex(function (p) { return (p.t || '') === t && p.ml === ml; });
+    if (i >= 0) { list.splice(i, 1); persist(); renderAll(); }
+  }
+
+  /* ── wire events ── */
+  document.getElementById('adds').addEventListener('click', function (e) {
+    var card = e.target.closest('.add'); if (card) addWater(+card.dataset.ml);
+  });
+  document.getElementById('customAdd').addEventListener('click', function () {
+    var inp = document.getElementById('customIn');
+    var v = parseFloat(inp.value);
+    if (v > 0) { addWater(v); inp.value = ''; }
+  });
+  document.getElementById('customIn').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('customAdd').click();
+  });
+  document.getElementById('undo').addEventListener('click', function (e) {
+    if (e.target.id === 'undoLink') removeLast();
+  });
+  document.getElementById('logList').addEventListener('click', function (e) {
+    if (e.target.classList.contains('li-x')) {
+      var li = e.target.closest('li'); removeAt(li.dataset.t, +li.dataset.ml);
+    }
+  });
+  document.getElementById('goalBtn').addEventListener('click', function () {
+    var cur = state.unit === 'cup' ? (state.goalMl / state.cupMl) : state.goalMl;
+    var label = state.unit === 'cup' ? 'cups' : 'ml';
+    var v = window.prompt('Daily goal (' + label + ')', String(Math.round(cur * 10) / 10));
+    if (v == null) return;
+    var n = parseFloat(v);
+    if (n > 0) { state.goalMl = Math.round(state.unit === 'cup' ? n * state.cupMl : n); persist(); renderAll(); }
+  });
+  document.getElementById('unitTog').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.unit = b.dataset.u;
+    [].forEach.call(this.children, function (c) { c.classList.toggle('on', c.dataset.u === state.unit); });
+    persist(); renderAll();
+  });
+
+  /* ── boot ── */
+  (async function () {
+    try {
+      var saved = obj(await window.Vitality.load());
+      if (saved) {
+        if (num(saved.goalMl)) state.goalMl = saved.goalMl;
+        if (num(saved.cupMl)) state.cupMl = saved.cupMl;
+        if (saved.unit === 'ml' || saved.unit === 'cup') state.unit = saved.unit;
+        if (obj(saved.days)) state.days = saved.days;
+      }
+    } catch (e) { /* first run — defaults */ }
+    [].forEach.call(document.getElementById('unitTog').children, function (c) {
+      c.classList.toggle('on', c.dataset.u === state.unit);
+    });
+    waveCurY = GLASS_BOT + 8;
+    renderAll();
+    requestAnimationFrame(animateWave);
+  })();
+})();
+</script>
+</body>
+</html>
