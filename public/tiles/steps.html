@@ -93,8 +93,20 @@
   .mrow .mv { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
   .mrow .mv b { color: var(--fg); font-weight: 650; }
 
-  /* ── recent ── */
+  /* ── day-by-day week bars ── */
   h2 { font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 20px; margin: 10px 0 8px; }
+  .week { display: flex; gap: 8px; align-items: flex-end; height: 112px; padding: 0 2px; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px; background: rgba(110,231,183,0.30); min-height: 2px; }
+  .bar.hit { background: rgba(110,231,183,0.85); box-shadow: 0 0 10px rgba(110,231,183,0.22); }
+  .bar.today { background: var(--mint); }
+  .day .lbl { font-size: 10.5px; color: var(--faint); letter-spacing: 0.06em; }
+  .day .lbl.today { color: var(--mint); }
+  .day .val { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .weekSub { color: var(--faint); font-size: 12px; margin: 6px 2px 22px; }
+  .weekSub b { color: var(--muted); font-weight: 600; }
+
+  /* ── recent ── */
   .recent { list-style: none; }
   .recent li { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--border-soft); }
   .recent .d { flex: 1; color: var(--muted); font-size: 14px; }
@@ -126,6 +138,10 @@
     <button type="submit">Log</button>
   </form>
   <p class="hint">One total per day — logging the same date again replaces it. Grab the number from your phone's health app before bed.</p>
+
+  <h2>Day by day</h2>
+  <div class="week" id="week"></div>
+  <p class="weekSub" id="weekSub"></p>
 
   <div class="card">
     <div class="ctitle">
@@ -205,6 +221,37 @@
       box.innerHTML = '<button type="button" class="goalEditBtn" id="goalEdit">daily goal ' + fmt(state.goal) + ' — edit</button>'
       document.getElementById('goalEdit').addEventListener('click', function () { editingGoal = true; renderHero() })
     }
+  }
+
+  /* ── day by day: last 7 days, readable at a glance ── */
+  function renderWeek() {
+    var days = []
+    var maxV = state.goal
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i)
+      var key = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      var v = stepsOn(key)
+      if (v != null && v > maxV) maxV = v
+      days.push({
+        v: v,
+        lbl: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        isToday: i === 0,
+      })
+    }
+    var html = '', total = 0, logged = 0, hits = 0
+    days.forEach(function (d) {
+      var v = d.v || 0
+      if (d.v != null) { total += d.v; logged++; if (state.goal > 0 && d.v >= state.goal) hits++ }
+      var h = v > 0 ? Math.max((v / maxV) * 100, 4) : 2
+      var cls = 'bar' + (d.isToday ? ' today' : d.v != null && state.goal > 0 && d.v >= state.goal ? ' hit' : '')
+      html += '<div class="day"><span class="val">' + (d.v != null ? fmtK(d.v) : '') + '</span>'
+        + '<div class="' + cls + '" style="height:' + h + '%"></div>'
+        + '<span class="lbl' + (d.isToday ? ' today' : '') + '">' + d.lbl + '</span></div>'
+    })
+    document.getElementById('week').innerHTML = html
+    document.getElementById('weekSub').innerHTML = logged
+      ? 'This week: <b>' + fmt(total) + '</b> steps · avg <b>' + fmt(total / logged) + '</b>/day · goal hit <b>' + hits + '</b> of ' + logged + ' logged'
+      : 'Log a day and your week draws itself here.'
   }
 
   /* ── month chart ── */
@@ -334,7 +381,7 @@
     })
   }
 
-  function renderAll() { renderHero(); renderMonth(); renderMonths(); renderRecent() }
+  function renderAll() { renderHero(); renderWeek(); renderMonth(); renderMonths(); renderRecent() }
 
   /* ── events ── */
   document.getElementById('logForm').addEventListener('submit', function (e) {
