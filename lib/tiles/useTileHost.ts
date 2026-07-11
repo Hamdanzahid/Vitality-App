@@ -24,7 +24,7 @@ import { tileStore } from './tileStore'
  * previous user can never route one user's data into another's namespace.
  */
 /** The core slots any sealed tile may peek (read-only) for aggregation. */
-const PEEKABLE_SLOTS = ['weight', 'calories', 'activity', 'hydration'] as const
+const PEEKABLE_SLOTS = ['weight', 'calories', 'activity', 'hydration', 'steps'] as const
 
 export function useTileHost(
   userId: string,

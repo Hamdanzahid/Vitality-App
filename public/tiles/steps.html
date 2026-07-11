@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Steps</title>
+<style>
+  :root {
+    --bg: #060a08;
+    --panel: rgba(110, 231, 183, 0.045);
+    --border: rgba(110, 231, 183, 0.14);
+    --border-soft: rgba(110, 231, 183, 0.08);
+    --fg: #e7efe9;
+    --muted: rgba(231, 239, 233, 0.55);
+    --faint: rgba(231, 239, 233, 0.32);
+    --mint: #6ee7b7;
+    --mint-ink: #042a1c;
+    --gold: #e8c878;
+    --bad: #f0a3a3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 32px; }
+  .date { color: var(--faint); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* ── hero ── */
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .bignum { font-size: 44px; font-weight: 650; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bignum small { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+  .goalline { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .goalline b { color: var(--mint); font-weight: 600; }
+  .goalEditBtn { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 12px; padding: 0; text-decoration: underline; }
+  .goalEditBtn:hover { color: var(--mint); }
+  .goalForm { display: flex; gap: 8px; align-items: center; }
+  .goalForm input {
+    background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 10px;
+    color: var(--fg); padding: 9px 12px; font-size: 14px; outline: none; width: 110px;
+  }
+  .goalForm input:focus { border-color: var(--mint); }
+  .goalForm button { border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .goalForm .gs { background: var(--mint); color: var(--mint-ink); }
+  .goalForm .gc { background: none; border: 1px solid var(--border); color: var(--muted); }
+
+  /* ── log row ── */
+  .log { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .log input {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    color: var(--fg); padding: 11px 14px; font-size: 15px; outline: none; min-width: 0;
+  }
+  .log input:focus { border-color: var(--mint); }
+  .log input[type="date"] { flex: 1 1 150px; color-scheme: dark; }
+  .log input[type="number"] { flex: 1 1 130px; }
+  .log button {
+    flex: 0 0 auto; background: var(--mint); color: var(--mint-ink); border: none;
+    border-radius: 12px; padding: 11px 22px; font-weight: 700; font-size: 15px; cursor: pointer;
+  }
+  .log button:active { transform: translateY(1px); }
+  .hint { color: var(--faint); font-size: 12px; margin-bottom: 22px; }
+
+  /* ── month card ── */
+  .card { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+  .ctitle { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .ctitle .t { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+  .nav { display: flex; gap: 6px; }
+  .nav button {
+    background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px;
+    width: 28px; height: 28px; cursor: pointer; font-size: 15px; line-height: 1;
+  }
+  .nav button:hover:not(:disabled) { color: var(--mint); border-color: var(--mint); }
+  .nav button:disabled { opacity: 0.3; cursor: default; }
+  .chips { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 12.5px; color: var(--muted); }
+  .chips b { color: var(--fg); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .chips .hit b { color: var(--mint); }
+  svg.chart { display: block; width: 100%; height: auto; }
+  .emptyMonth { color: var(--faint); font-size: 13.5px; padding: 20px 4px; text-align: center; }
+
+  /* ── months strip ── */
+  .months { display: flex; flex-direction: column; gap: 8px; }
+  .mrow { display: grid; grid-template-columns: 78px 1fr 84px; gap: 12px; align-items: center; }
+  .mrow .mk { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .mrow .mbT { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .mrow .mbF { height: 100%; border-radius: 999px; background: var(--mint); opacity: 0.75; }
+  .mrow.cur .mbF { opacity: 1; }
+  .mrow .mv { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .mrow .mv b { color: var(--fg); font-weight: 650; }
+
+  /* ── recent ── */
+  h2 { font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 20px; margin: 10px 0 8px; }
+  .recent { list-style: none; }
+  .recent li { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--border-soft); }
+  .recent .d { flex: 1; color: var(--muted); font-size: 14px; }
+  .recent .s { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .recent .s.hit { color: var(--mint); }
+  .recent .del { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 16px; padding: 4px 6px; border-radius: 8px; }
+  .recent .del:hover { color: var(--bad); }
+  .emptyRecent { color: var(--faint); padding: 10px 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Steps</h1>
+    <span class="date" id="today"></span>
+  </div>
+
+  <div class="hero">
+    <div>
+      <div class="bignum" id="bignum">0<small>steps today</small></div>
+      <div class="goalline" id="goalline"></div>
+    </div>
+    <div id="goalBox"></div>
+  </div>
+
+  <form class="log" id="logForm">
+    <input type="date" id="inDate" required aria-label="Date" />
+    <input type="number" id="inSteps" min="0" max="200000" placeholder="Steps" required aria-label="Steps" />
+    <button type="submit">Log</button>
+  </form>
+  <p class="hint">One total per day — logging the same date again replaces it. Grab the number from your phone's health app before bed.</p>
+
+  <div class="card">
+    <div class="ctitle">
+      <span class="t" id="monthTitle"></span>
+      <span class="nav">
+        <button type="button" id="prevM" aria-label="Previous month">‹</button>
+        <button type="button" id="nextM" aria-label="Next month">›</button>
+      </span>
+    </div>
+    <div class="chips" id="monthChips"></div>
+    <div id="monthChart"></div>
+  </div>
+
+  <div class="card" id="monthsCard" hidden>
+    <div class="ctitle"><span class="t">Monthly progression — avg steps/day</span></div>
+    <div class="months" id="months"></div>
+  </div>
+
+  <h2>Recent</h2>
+  <ul class="recent" id="recent"></ul>
+</div>
+
+<script>
+(function () {
+  'use strict'
+
+  // days: {'YYYY-MM-DD': steps} — one whole-day total per date
+  var state = { goal: 10000, days: {} }
+  var editingGoal = false
+
+  function persist() { window.Vitality.save(state) }
+  function pad(n) { return String(n).padStart(2, '0') }
+  function todayStr() {
+    var n = new Date()
+    return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate())
+  }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US') }
+  function fmtK(n) { return n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(n) }
+  function niceDate(d) {
+    var p = d.split('-')
+    return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  }
+  function stepsOn(key) {
+    var v = state.days[key]
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null
+  }
+
+  var todayKey = todayStr()
+  // the month being viewed: [year, monthIndex]
+  var view = [new Date().getFullYear(), new Date().getMonth()]
+
+  /* ── hero ── */
+  function renderHero() {
+    var t = stepsOn(todayKey) || 0
+    document.getElementById('bignum').innerHTML = fmt(t) + '<small>steps today</small>'
+    var gl = document.getElementById('goalline')
+    var left = state.goal - t
+    gl.innerHTML = left > 0
+      ? '<b>' + fmt(left) + '</b> to your ' + fmt(state.goal) + ' goal'
+      : 'Goal reached — <b>' + fmt(t - state.goal) + '</b> past ' + fmt(state.goal)
+
+    var box = document.getElementById('goalBox')
+    if (editingGoal) {
+      box.innerHTML = '<form class="goalForm" id="goalForm">'
+        + '<input type="number" id="goalIn" min="1000" max="100000" step="500" value="' + state.goal + '" aria-label="Daily step goal" />'
+        + '<button type="submit" class="gs">Save</button>'
+        + '<button type="button" class="gc" id="goalCancel">Cancel</button></form>'
+      document.getElementById('goalForm').addEventListener('submit', function (e) {
+        e.preventDefault()
+        var v = parseInt(document.getElementById('goalIn').value, 10)
+        if (isFinite(v) && v >= 1000 && v <= 100000) { state.goal = v; persist() }
+        editingGoal = false; renderAll()
+      })
+      document.getElementById('goalCancel').addEventListener('click', function () { editingGoal = false; renderAll() })
+      var gi = document.getElementById('goalIn'); gi.focus(); gi.select()
+    } else {
+      box.innerHTML = '<button type="button" class="goalEditBtn" id="goalEdit">daily goal ' + fmt(state.goal) + ' — edit</button>'
+      document.getElementById('goalEdit').addEventListener('click', function () { editingGoal = true; renderHero() })
+    }
+  }
+
+  /* ── month chart ── */
+  function monthKeyPrefix(y, m) { return y + '-' + pad(m + 1) + '-' }
+  function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate() }
+
+  function renderMonth() {
+    var y = view[0], m = view[1]
+    var now = new Date()
+    var isCurrent = y === now.getFullYear() && m === now.getMonth()
+    document.getElementById('monthTitle').textContent =
+      new Date(y, m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase()
+    document.getElementById('nextM').disabled = isCurrent
+
+    var nDays = daysInMonth(y, m)
+    var prefix = monthKeyPrefix(y, m)
+    var vals = [], total = 0, logged = 0, best = 0, hitDays = 0
+    for (var d = 1; d <= nDays; d++) {
+      var v = stepsOn(prefix + pad(d))
+      vals.push(v)
+      if (v != null) {
+        total += v; logged++
+        if (v > best) best = v
+        if (state.goal > 0 && v >= state.goal) hitDays++
+      }
+    }
+
+    var chips = document.getElementById('monthChips')
+    if (!logged) {
+      chips.innerHTML = ''
+      document.getElementById('monthChart').innerHTML =
+        '<div class="emptyMonth">No steps logged this month yet.</div>'
+      return
+    }
+    chips.innerHTML =
+      '<span>Total <b>' + fmt(total) + '</b></span>'
+      + '<span>Avg/day <b>' + fmt(total / logged) + '</b></span>'
+      + '<span>Best <b>' + fmt(best) + '</b></span>'
+      + '<span class="hit">Goal days <b>' + hitDays + '/' + logged + '</b></span>'
+
+    // bar chart: one bar per calendar day
+    var VW = 700, VH = 190, L = 42, R = 10, T = 12, B = 24
+    var maxV = state.goal
+    for (var i = 0; i < vals.length; i++) if (vals[i] != null && vals[i] > maxV) maxV = vals[i]
+    maxV *= 1.08
+    var plotW = VW - L - R, plotH = VH - T - B, slot = plotW / nDays
+    function Y(v) { return T + (1 - v / maxV) * plotH }
+
+    var s = '<svg class="chart" viewBox="0 0 ' + VW + ' ' + VH + '" xmlns="http://www.w3.org/2000/svg">'
+    for (var g = 0; g <= 2; g++) {
+      var gv = (maxV * g) / 2, gy = Y(gv)
+      s += '<line x1="' + L + '" y1="' + gy + '" x2="' + (VW - R) + '" y2="' + gy + '" stroke="rgba(110,231,183,0.10)" stroke-dasharray="3 5"/>'
+      s += '<text x="' + (L - 7) + '" y="' + (gy + 3.5) + '" text-anchor="end" font-size="10" fill="rgba(231,239,233,0.32)">' + fmtK(gv) + '</text>'
+    }
+    if (state.goal > 0 && state.goal < maxV) {
+      var by = Y(state.goal)
+      s += '<line x1="' + L + '" y1="' + by + '" x2="' + (VW - R) + '" y2="' + by + '" stroke="#6ee7b7" stroke-opacity="0.5" stroke-dasharray="5 5"/>'
+      s += '<text x="' + (VW - R) + '" y="' + (by - 5) + '" text-anchor="end" font-size="10" fill="#6ee7b7" fill-opacity="0.75">goal ' + fmtK(state.goal) + '</text>'
+    }
+    var bw = Math.max(3, Math.min(14, slot * 0.62))
+    for (var d2 = 1; d2 <= nDays; d2++) {
+      var v2 = vals[d2 - 1]
+      var cx = L + slot * (d2 - 1) + slot / 2
+      var key = prefix + pad(d2)
+      if (v2 != null && v2 > 0) {
+        var hit = state.goal > 0 && v2 >= state.goal
+        var fill = key === todayKey ? '#6ee7b7' : hit ? 'rgba(110,231,183,0.85)' : 'rgba(110,231,183,0.35)'
+        s += '<rect x="' + (cx - bw / 2) + '" y="' + Y(v2) + '" width="' + bw + '" height="' + (VH - B - Y(v2)) + '" rx="2" fill="' + fill + '"/>'
+      }
+      if (d2 === 1 || d2 % 5 === 0 || d2 === nDays) {
+        s += '<text x="' + cx + '" y="' + (VH - 8) + '" text-anchor="middle" font-size="9.5" fill="'
+          + (key === todayKey ? '#6ee7b7' : 'rgba(231,239,233,0.32)') + '">' + d2 + '</text>'
+      }
+    }
+    s += '</svg>'
+    document.getElementById('monthChart').innerHTML = s
+  }
+
+  /* ── monthly progression strip: avg/day for each month with data ── */
+  function renderMonths() {
+    var byMonth = {}
+    Object.keys(state.days).forEach(function (k) {
+      var v = stepsOn(k)
+      if (v == null) return
+      var mk = k.slice(0, 7)
+      if (!byMonth[mk]) byMonth[mk] = { total: 0, n: 0 }
+      byMonth[mk].total += v; byMonth[mk].n++
+    })
+    var keys = Object.keys(byMonth).sort().slice(-6)
+    var card = document.getElementById('monthsCard')
+    if (keys.length < 2) { card.hidden = true; return }
+    card.hidden = false
+    var maxAvg = 0
+    var rows = keys.map(function (mk) {
+      var avg = byMonth[mk].total / byMonth[mk].n
+      if (avg > maxAvg) maxAvg = avg
+      return { mk: mk, avg: avg }
+    })
+    var curMk = todayKey.slice(0, 7)
+    document.getElementById('months').innerHTML = rows.map(function (r) {
+      var p = r.mk.split('-')
+      var lbl = new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+      var w = maxAvg > 0 ? Math.max(3, (r.avg / maxAvg) * 100) : 0
+      return '<div class="mrow' + (r.mk === curMk ? ' cur' : '') + '"><span class="mk">' + lbl + '</span>'
+        + '<span class="mbT"><span class="mbF" style="width:' + w.toFixed(1) + '%"></span></span>'
+        + '<span class="mv"><b>' + fmt(r.avg) + '</b>/day</span></div>'
+    }).join('')
+  }
+
+  /* ── recent list ── */
+  function renderRecent() {
+    var el = document.getElementById('recent')
+    var keys = Object.keys(state.days).filter(function (k) { return stepsOn(k) != null }).sort().slice(-7).reverse()
+    if (!keys.length) { el.innerHTML = '<li class="emptyRecent" style="border:none">Nothing logged yet. Add today\'s total above.</li>'; return }
+    el.innerHTML = keys.map(function (k) {
+      var v = stepsOn(k)
+      var hit = state.goal > 0 && v >= state.goal
+      return '<li><span class="d">' + niceDate(k) + '</span>'
+        + '<span class="s' + (hit ? ' hit' : '') + '">' + fmt(v) + ' steps</span>'
+        + '<button class="del" data-d="' + k + '" aria-label="Delete">×</button></li>'
+    }).join('')
+    el.querySelectorAll('.del').forEach(function (b) {
+      b.addEventListener('click', function () {
+        delete state.days[b.getAttribute('data-d')]
+        persist(); renderAll()
+      })
+    })
+  }
+
+  function renderAll() { renderHero(); renderMonth(); renderMonths(); renderRecent() }
+
+  /* ── events ── */
+  document.getElementById('logForm').addEventListener('submit', function (e) {
+    e.preventDefault()
+    var d = document.getElementById('inDate').value
+    var v = parseInt(document.getElementById('inSteps').value, 10)
+    if (!d || !isFinite(v) || v < 0) return
+    state.days[d] = v
+    document.getElementById('inSteps').value = ''
+    // jump the month view to the month just logged
+    var p = d.split('-')
+    view = [+p[0], +p[1] - 1]
+    persist(); renderAll()
+  })
+  document.getElementById('prevM').addEventListener('click', function () {
+    view = view[1] === 0 ? [view[0] - 1, 11] : [view[0], view[1] - 1]
+    renderMonth()
+  })
+  document.getElementById('nextM').addEventListener('click', function () {
+    view = view[1] === 11 ? [view[0] + 1, 0] : [view[0], view[1] + 1]
+    renderMonth()
+  })
+
+  /* ── boot ── */
+  document.getElementById('today').textContent =
+    new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()
+  document.getElementById('inDate').value = todayKey
+  window.Vitality.load().then(function (data) {
+    if (data && !Array.isArray(data) && typeof data === 'object') {
+      if (typeof data.goal === 'number' && data.goal >= 1000) state.goal = data.goal
+      if (data.days && typeof data.days === 'object' && !Array.isArray(data.days)) state.days = data.days
+    }
+    renderAll()
+  })
+})()
+</script>
+</body>
+</html>

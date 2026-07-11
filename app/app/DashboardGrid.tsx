@@ -224,9 +224,11 @@ function ConnectorOverlay({ id, label, onClose }: { id: string; label: string; o
 interface DashboardGridProps {
   userId: string
   chrome?: DashboardChrome
+  /** Fired once the grid has mounted and painted — hides the boot splash. */
+  onReady?: () => void
 }
 
-export default function DashboardGrid({ userId }: DashboardGridProps) {
+export default function DashboardGrid({ userId, onReady }: DashboardGridProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
   const [cols, setCols] = useState(4)
@@ -251,6 +253,13 @@ export default function DashboardGrid({ userId }: DashboardGridProps) {
   )
 
   useEffect(() => setMounted(true), [])
+
+  // Signal the boot splash once the grid is actually on screen.
+  const readyRef = useRef(onReady)
+  readyRef.current = onReady
+  useEffect(() => {
+    if (mounted) readyRef.current?.()
+  }, [mounted])
 
   // Column bucket, matching the CSS: 4 desktop / 2 phone.
   useEffect(() => {

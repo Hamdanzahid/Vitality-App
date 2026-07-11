@@ -19,6 +19,7 @@ shows the "how to build this" panel instead.
 | `calories` | Calories | `public/tiles/calories.html` |
 | `activity` | Activity | `public/tiles/activity.html` |
 | `hydration`| Hydration| `public/tiles/hydration.html`|
+| `steps`    | Steps    | `public/tiles/steps.html`    |
 
 ## The tile format
 

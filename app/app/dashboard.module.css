@@ -765,3 +765,46 @@
     margin-inline: auto;
   }
 }
+
+/* ── boot splash: server-rendered, paints before ANY JavaScript loads, and
+   fades away when the grid mounts. Fixes the blank-screen cold open on
+   phones (PWA launch) where hydrating the bundle takes several seconds. ── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  background: #04060a;
+  transition: opacity 0.5s ease 0.1s, visibility 0.5s ease 0.1s;
+}
+.splashOut {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.splashGem {
+  width: 56px;
+  height: 56px;
+  animation: splashPulse 1.7s ease-in-out infinite;
+}
+.splashWord {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 26px;
+  color: #e7efe9;
+  letter-spacing: 0.4px;
+}
+.splashSub {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(231, 239, 233, 0.35);
+}
+@keyframes splashPulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1); }
+}

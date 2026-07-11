@@ -26,6 +26,10 @@ interface DashboardProps {
 export default function Dashboard({ firstName, userId }: DashboardProps) {
   const avatarInitial = (firstName?.trim()?.[0] || 'V').toUpperCase()
   const [chrome, setChrome] = useState<DashboardChrome | undefined>(undefined)
+  // Boot splash: server-rendered so it paints the moment the HTML arrives —
+  // long before React hydrates on a slow phone connection. The grid reports
+  // ready and the splash fades out.
+  const [booted, setBooted] = useState(false)
 
   useEffect(() => {
     setChrome(dashboardChrome.get(userId))
@@ -36,6 +40,17 @@ export default function Dashboard({ firstName, userId }: DashboardProps) {
 
   return (
     <main className={`${styles.page} ${styles.oneScreen} grain-overlay`} style={{ ['--wall-accent' as string]: wallAccent }}>
+      <div className={`${styles.splash}${booted ? ' ' + styles.splashOut : ''}`} aria-hidden>
+        <svg className={styles.splashGem} viewBox="0 0 48 48" fill="none" stroke="#6EE7B7" strokeWidth="1.5" strokeLinejoin="round">
+          <path d="M13 7 L35 7 L44 19 L24 43 L4 19 Z" />
+          <path d="M4 19 H44" opacity="0.55" />
+          <path d="M13 7 L24 19 L35 7" opacity="0.55" />
+          <path d="M24 19 V43" opacity="0.55" />
+        </svg>
+        <span className={styles.splashWord}>Vitality</span>
+        <span className={styles.splashSub}>your day, drawing itself</span>
+      </div>
+
       <WelcomeBackdrop background={chrome?.background} />
 
       <div className={styles.shell}>
@@ -48,7 +63,7 @@ export default function Dashboard({ firstName, userId }: DashboardProps) {
           </div>
         </div>
 
-        <DashboardGrid userId={userId} chrome={chrome ?? DEFAULT_CHROME} />
+        <DashboardGrid userId={userId} chrome={chrome ?? DEFAULT_CHROME} onReady={() => setBooted(true)} />
       </div>
     </main>
   )

@@ -19,6 +19,8 @@ export interface DashboardTileStats {
   burnKcalToday: number | null
   waterMlToday: number | null
   waterGoalMl: number | null
+  stepsToday: number | null
+  stepsGoal: number | null
 }
 
 export const EMPTY_TILE_STATS: DashboardTileStats = {
@@ -32,6 +34,8 @@ export const EMPTY_TILE_STATS: DashboardTileStats = {
   burnKcalToday: null,
   waterMlToday: null,
   waterGoalMl: null,
+  stepsToday: null,
+  stepsGoal: null,
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null)
@@ -46,8 +50,8 @@ export function localDay(d: Date = new Date()): string {
 }
 
 export async function loadDashboardTileStats(userId: string): Promise<DashboardTileStats> {
-  const [weight, calories, activity, hydration] = await Promise.all(
-    (['weight', 'calories', 'activity', 'hydration'] as const).map((id) => tileStore.loadData(userId, id)),
+  const [weight, calories, activity, hydration, steps] = await Promise.all(
+    (['weight', 'calories', 'activity', 'hydration', 'steps'] as const).map((id) => tileStore.loadData(userId, id)),
   )
   const today = localDay()
   const stats: DashboardTileStats = { ...EMPTY_TILE_STATS }
@@ -98,6 +102,14 @@ export async function loadDashboardTileStats(userId: string): Promise<DashboardT
       const pours = Array.isArray(days[today]) ? (days[today] as Array<Record<string, unknown>>) : []
       stats.waterMlToday = pours.reduce((sum, p) => sum + (num(p?.ml) ?? 0), 0)
     }
+  }
+
+  // steps: { goal, days: { 'YYYY-MM-DD': number } } — one whole-day total per date
+  const st = asRecord(steps)
+  if (st) {
+    stats.stepsGoal = num(st.goal)
+    const days = asRecord(st.days)
+    if (days) stats.stepsToday = num(days[today])
   }
 
   return stats

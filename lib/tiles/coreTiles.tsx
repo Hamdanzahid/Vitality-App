@@ -15,7 +15,7 @@ import type { DashboardTileStats } from '@/lib/vitality/dashboardStats'
  * path at any tile size.
  */
 
-export type CoreTileId = 'overview' | 'weight' | 'calories' | 'activity' | 'hydration'
+export type CoreTileId = 'overview' | 'weight' | 'calories' | 'activity' | 'hydration' | 'steps'
 
 /** A single live metric to surface on a tile (current kg, kcal today). */
 export interface CoreStat {
@@ -194,6 +194,31 @@ export const CORE_TILES: Record<CoreTileId, CoreTile> = {
     stat: (s) =>
       s.waterMlToday != null ? { value: s.waterMlToday.toLocaleString('en-US'), unit: 'ml' } : null,
   },
+  steps: {
+    id: 'steps',
+    href: '/app/starter',
+    index: '06',
+    label: 'Steps',
+    variant: 'live',
+    orb: { mode: 'wander' },
+    defaultSize: 'band',
+    // Staircase glyph — steps, literally.
+    glyph: (
+      <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M-10 8 H-4 V2 H2 V-4 H8 V-9" />
+      </svg>
+    ),
+    // Stepping stones the orb hops between, over a slow ascent line.
+    art: (
+      <svg className="art" viewBox="0 0 658 118">
+        <path className="mot" d="M30 46 h36 M118 32 h36 M206 46 h36 M294 30 h36 M382 44 h36 M470 28 h36 M558 40 h36" />
+        <path className="motd" d="M30 60 C230 56 430 46 628 34" />
+        <g className="orb"><circle className="glow" r="9" /><circle className="node" r="3.4" /></g>
+      </svg>
+    ),
+    stat: (s) =>
+      s.stepsToday != null ? { value: s.stepsToday.toLocaleString('en-US'), unit: 'steps' } : null,
+  },
 }
 
 export type HomeTileId = CoreTileId
@@ -203,7 +228,7 @@ export type HomeTileId = CoreTileId
  * Calories sit side by side as 2x2 centrepieces, and Activity closes as a
  * full-width band at the foot. On the phone (2 cols) they stack.
  */
-export const DEFAULT_HOME_ORDER: HomeTileId[] = ['overview', 'weight', 'calories', 'activity', 'hydration']
+export const DEFAULT_HOME_ORDER: HomeTileId[] = ['overview', 'weight', 'calories', 'activity', 'hydration', 'steps']
 
 /** Is this id one of the pre-installed core tiles? */
 export function isCoreId(id: string): id is CoreTileId {

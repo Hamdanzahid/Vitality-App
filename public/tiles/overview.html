@@ -129,8 +129,8 @@
     .toUpperCase();
 
   /* ── load every stream (read-only) ── */
-  var res = await Promise.all([Vitality.peek('weight'), Vitality.peek('calories'), Vitality.peek('activity'), Vitality.peek('hydration')]);
-  var W = obj(res[0]), C = obj(res[1]), A = obj(res[2]), H = obj(res[3]);
+  var res = await Promise.all([Vitality.peek('weight'), Vitality.peek('calories'), Vitality.peek('activity'), Vitality.peek('hydration'), Vitality.peek('steps')]);
+  var W = obj(res[0]), C = obj(res[1]), A = obj(res[2]), H = obj(res[3]), S = obj(res[4]);
 
   /* weight: { unit, goalKg, entries:[{d,kg}], profile:{age,heightCm} } */
   var wEntries = (W && Array.isArray(W.entries) ? W.entries : [])
@@ -173,6 +173,13 @@
     for (var i = 0; i < list.length; i++) sum += num(list[i] && list[i].ml) || 0;
     return sum;
   }
+
+  /* steps: { goal, days:{ 'YYYY-MM-DD': number } } */
+  var sDays = S ? obj(S.days) : null;
+  function stepsOn(key) {
+    var v = sDays ? num(sDays[key]) : null;
+    return v != null && v > 0 ? v : 0;
+  }
   function activeMinOn(key) {
     var sum = 0;
     for (var i = 0; i < aEntries.length; i++) if (aEntries[i].d === key) sum += num(aEntries[i].min) || 0;
@@ -183,8 +190,9 @@
   var hasFood = !!cDays && Object.keys(cDays).length > 0;
   var hasActivity = aEntries.length > 0;
   var hasWater = !!hDays && Object.keys(hDays).length > 0;
+  var hasSteps = !!sDays && Object.keys(sDays).length > 0;
 
-  if (!hasWeight && !hasFood && !hasActivity && !hasWater) {
+  if (!hasWeight && !hasFood && !hasActivity && !hasWater && !hasSteps) {
     document.getElementById('empty').hidden = false;
     return;
   }
@@ -388,6 +396,7 @@
     { label: 'Food', has: function (k) { return intakeOn(k) > 0; } },
     { label: 'Activity', has: function (k) { return !!activityDays[k]; } },
     { label: 'Water', has: function (k) { return waterOn(k) > 0; } },
+    { label: 'Steps', has: function (k) { return stepsOn(k) > 0; } },
   ];
 
   var wk = '<div class="rk"></div><div class="dots">' + weekDays.map(function (d) {
@@ -411,7 +420,7 @@
   for (var sd = 0; ; sd++) {
     var sdt = new Date(today); sdt.setDate(sdt.getDate() - sd);
     var sk = dayKey(sdt);
-    if (weightDays[sk] || activityDays[sk] || intakeOn(sk) > 0 || waterOn(sk) > 0) streak++;
+    if (weightDays[sk] || activityDays[sk] || intakeOn(sk) > 0 || waterOn(sk) > 0 || stepsOn(sk) > 0) streak++;
     else break;
     if (sd > 366) break;
   }
